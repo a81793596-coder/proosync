@@ -148,6 +148,11 @@
     <div id="gamify" class="hint" style="margin-bottom:12px"></div>
     <div id="weather" class="hint" style="margin-bottom:12px"></div>
     <div class="row" style="margin-bottom:12px">
+      <button id="hide-stats" class="secondary chip" type="button">إخفاء الإحصائيات</button>
+      <button id="auto-dark" class="secondary chip" type="button">ليلي تلقائي</button>
+      <button id="backup-btn" class="secondary chip" type="button">نسخة احتياطية</button>
+    </div>
+    <div class="row" style="margin-bottom:12px">
       <button id="kanban-toggle" class="secondary chip" type="button">عرض كانبان</button>
       <button id="compact-toggle" class="secondary chip" type="button">عرض مضغوط</button>
       <button id="group-toggle" class="secondary chip" type="button">تجميع بالتصنيف</button>
@@ -286,6 +291,12 @@
         <input id="new-password" type="password" placeholder="كلمة السر الجديدة" autocomplete="new-password">
         <button class="secondary">تغيير كلمة السر</button>
       </form>
+      <form id="account-form" style="margin-top:14px">
+        <input id="new-email" type="email" placeholder="بريد إلكتروني جديد">
+        <input id="new-username" placeholder="اسم حساب جديد (إنجليزي)">
+        <button class="secondary">حفظ تغييرات الحساب</button>
+      </form>
+      <button id="delete-account" class="secondary" type="button" style="margin-top:12px;color:#f87171">حذف حسابي نهائياً</button>
       <div id="profile-msg" class="hint" style="margin-top:10px"></div>
     </section>
 
@@ -549,6 +560,7 @@
       toggle.className = 'secondary';
       toggle.onclick = async () => {
         await db.from('tasks').update({ done: !task.done, completed_at: !task.done ? new Date().toISOString() : null }).eq('id', task.id);
+        if (!task.done) confetti();
         if (!task.done && task.repeat) {
           const base = task.due ? new Date(task.due + 'T00:00:00') : new Date();
           if (task.repeat === 'daily') base.setDate(base.getDate() + 1);
@@ -578,6 +590,33 @@
         const d = new Date(); d.setDate(d.getDate() + 1);
         const due = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
         await db.from('tasks').update({ due }).eq('id', task.id);
+        await loadTasks();
+      };
+      const commentBtn = document.createElement('button');
+      commentBtn.textContent = '💬 ' + ((task.comments || []).length || '');
+      commentBtn.className = 'secondary';
+      commentBtn.onclick = async () => {
+        const existing = (task.comments || []).map(c => c.by + ': ' + c.text).join('\n');
+        const text = prompt((existing ? existing + '\n\n' : '') + 'اكتب تعليقاً:');
+        if (!text) return;
+        const comments = [...(task.comments || []), { by: currentProfile.username, text }];
+        await db.from('tasks').update({ comments }).eq('id', task.id);
+        await loadTasks();
+      };
+      const assignBtn = document.createElement('button');
+      assignBtn.textContent = task.assignee ? '👤 ' + task.assignee : 'أسند';
+      assignBtn.className = 'secondary';
+      assignBtn.onclick = async () => {
+        const who = prompt('أسند المهمة لاسم حساب:');
+        if (!who) return;
+        await db.from('tasks').update({ assignee: who.trim().toLowerCase(), shared_with: who.trim().toLowerCase() }).eq('id', task.id);
+        await loadTasks();
+      };
+      const voteBtn = document.createElement('button');
+      voteBtn.textContent = '👍 ' + (task.votes || 0);
+      voteBtn.className = 'secondary';
+      voteBtn.onclick = async () => {
+        await db.from('tasks').update({ votes: (task.votes || 0) + 1 }).eq('id', task.id);
         await loadTasks();
       };
       const dup = document.createElement('button');
@@ -643,9 +682,9 @@
           await db.from('tasks').update({ archived: true }).eq('id', task.id);
           await loadTasks();
         };
-        li.append(dot, span, toggle, pin, star, snooze, dup, edit, arch, del);
+        li.append(dot, span, toggle, pin, star, snooze, dup, commentBtn, assignBtn, voteBtn, edit, arch, del);
       } else {
-        li.append(dot, span, toggle, pin, star, snooze, dup, edit, del);
+        li.append(dot, span, toggle, pin, star, snooze, dup, commentBtn, assignBtn, voteBtn, edit, del);
       }
       list.appendChild(li);
     });
@@ -966,6 +1005,62 @@
       } catch {}
     }, () => {});
   }
+
+
+  // Batch 3
+  function confetti() {
+    for (let i = 0; i < 30; i++) {
+      const s = document.createElement('span');
+      s.textContent = ['🎉','⭐','✨','🟢','🔵'][i % 5];
+      s.style.cssText = `position:fixed;top:-40px;left:${Math.random()*100}vw;font-size:${16+Math.random()*20}px;z-index:999;transition:all 1.6s ease-in;pointer-events:none`;
+      document.body.appendChild(s);
+      requestAnimationFrame(() => { s.style.top = '105vh'; s.style.transform = 'rotate(540deg)'; });
+      setTimeout(() => s.remove(), 1800);
+    }
+  }
+  $('hide-stats').onclick = () => {
+    const stats = document.querySelector('.stats');
+    const hidden = stats.style.display === 'none';
+    stats.style.display = hidden ? '' : 'none';
+    $('chart').style.display = hidden ? '' : 'none';
+    $('hide-stats').textContent = hidden ? 'إخفاء الإحصائيات' : 'إظهار الإحصائيات';
+  };
+  $('auto-dark').onclick = () => {
+    const hour = new Date().getHours();
+    applyTheme(hour >= 7 && hour < 19);
+    alert('الوضع التلقائي: ' + (hour >= 7 && hour < 19 ? 'نهاري لأن الوقت نهار' : 'ليلي لأن الوقت ليل'));
+  };
+  $('backup-btn').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ profile: currentProfile, tasks }, null, 2)], { type: 'application/json' }));
+    a.download = 'proosync-backup.json';
+    a.click();
+  };
+  $('account-form').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('new-email').value.trim().toLowerCase();
+    const username = $('new-username').value.trim();
+    if (email) {
+      const { error } = await db.auth.updateUser({ email });
+      if (error) { $('profile-msg').textContent = 'تعذر تغيير البريد: ' + error.message; return; }
+      await db.from('profiles').update({ email }).eq('id', currentUser.id);
+    }
+    if (username) {
+      if (!/^[A-Za-z0-9_.-]+$/.test(username)) { $('profile-msg').textContent = 'اسم الحساب لازم يكون إنجليزياً بدون مسافات.'; return; }
+      const { error } = await db.from('profiles').update({ username }).eq('id', currentUser.id);
+      if (error) { $('profile-msg').textContent = 'تعذر تغيير اسم الحساب، يمكن مستخدم: ' + error.message; return; }
+      currentProfile.username = username;
+    }
+    $('profile-msg').textContent = 'تم حفظ تغييرات الحساب.';
+  };
+  $('delete-account').onclick = async () => {
+    if (!confirm('متأكد؟ بينحذف حسابك وكل مهامك نهائياً وما تقدر ترجعها.')) return;
+    await db.from('tasks').delete().eq('user_id', currentUser.id);
+    await db.from('profiles').delete().eq('id', currentUser.id);
+    await db.auth.signOut();
+    leaveApp();
+    showError('انحذف حسابك وبياناتك.');
+  };
 
   // Trash (soft delete)
   let trash = [];
