@@ -56,6 +56,14 @@
   .chip { padding: 8px 14px; border-radius: 999px; font-size: 14px; }
   li { box-shadow: 0 2px 10px rgba(0,0,0,.15); }
 </style>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ProoSync">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="data:image/png;base64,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">
 </head>
 <body>
 <main>
@@ -444,6 +452,7 @@
   db.auth.getSession().then(async ({ data }) => {
     if (data.session) await enterApp(data.session.user);
   });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
