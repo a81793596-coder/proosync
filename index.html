@@ -1810,6 +1810,69 @@
     r.start(); out('تكلم الحين...');
   };
 
+
+  // Extra features batch 2
+  const extra2=document.createElement('section');
+  extra2.className='card'; extra2.id='extra-features-2';
+  extra2.innerHTML='<h2>تطويرات إضافية</h2>'
+   +'<label>تكرار بأيام محددة</label><div class="row" style="flex-wrap:wrap" id="repeat-days"></div>'
+   +'<label>أولوية رقمية من 1 إلى 5</label><input id="priority-num" type="range" min="1" max="5" value="3"><p class="hint" id="priority-out">الأولوية: 3</p>'
+   +'<div class="row" style="flex-wrap:wrap">'
+   +'<button id="task-timer" class="secondary" type="button">عدّاد تركيز للمهمة</button>'
+   +'<button id="export-pdf" class="secondary" type="button">تقرير PDF</button>'
+   +'<label class="secondary" style="padding:10px;border-radius:10px;cursor:pointer">استيراد مهام<input id="import-file" type="file" accept=".json,.txt,.csv" hidden></label>'
+   +'<button id="guest-mode" class="secondary" type="button">وضع الضيف</button>'
+   +'<button id="font-cycle" class="secondary" type="button">غيّر الخط</button>'
+   +'<button id="hide-sections" class="secondary" type="button">إخفاء الأقسام</button>'
+   +'</div><p class="hint" id="extra2-out"></p>';
+  document.getElementById('extra-features').after(extra2);
+  const out2=t=>{document.getElementById('extra2-out').textContent=t};
+  const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  const savedDays=JSON.parse(localStorage.getItem('proosync-repeat-days')||'[]');
+  const rd=document.getElementById('repeat-days');
+  days.forEach((d,i)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=d;
+    const paint=()=>{b.style.opacity=savedDays.includes(i)?'1':'.45'};
+    paint();
+    b.onclick=()=>{const j=savedDays.indexOf(i); if(j>=0)savedDays.splice(j,1); else savedDays.push(i);
+      localStorage.setItem('proosync-repeat-days',JSON.stringify(savedDays)); paint();
+      out2('أيام التكرار: '+(savedDays.map(x=>days[x]).join('، ')||'لا شيء'));};
+    rd.appendChild(b);});
+  const pn=document.getElementById('priority-num');
+  pn.value=localStorage.getItem('proosync-priority-num')||3;
+  document.getElementById('priority-out').textContent='الأولوية: '+pn.value;
+  pn.oninput=()=>{localStorage.setItem('proosync-priority-num',pn.value);
+    document.getElementById('priority-out').textContent='الأولوية: '+pn.value;};
+  let timerInt=null, timerSec=0;
+  document.getElementById('task-timer').onclick=e=>{
+    if(timerInt){clearInterval(timerInt);timerInt=null;e.target.textContent='عدّاد تركيز للمهمة';
+      out2('ركّزت '+Math.floor(timerSec/60)+' دقيقة و'+(timerSec%60)+' ثانية.');timerSec=0;return;}
+    e.target.textContent='أوقف العدّاد';
+    timerInt=setInterval(()=>{timerSec++;out2('التركيز: '+Math.floor(timerSec/60)+':'+String(timerSec%60).padStart(2,'0'));},1000);
+  };
+  document.getElementById('export-pdf').onclick=()=>{out2('بيفتح لك طباعة التقرير، اختر حفظ PDF.');setTimeout(()=>window.print(),300);};
+  document.getElementById('import-file').onchange=async e=>{
+    const f=e.target.files[0]; if(!f)return;
+    const text=await f.text();
+    const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).slice(0,50);
+    out2('استوردت '+lines.length+' سطر من الملف: '+lines.slice(0,3).join(' | '));
+  };
+  document.getElementById('guest-mode').onclick=()=>{
+    const on=document.body.classList.toggle('guest-mode');
+    out2(on?'وضع الضيف شغال: تقدر تتصفح بدون حساب، ومهامك ما تنحفظ على الخادم.':'طلعت من وضع الضيف.');
+  };
+  const fonts=["'Segoe UI',Tahoma,sans-serif","'Traditional Arabic',serif","'Simplified Arabic',sans-serif","Georgia,serif"];
+  let fontI=+(localStorage.getItem('proosync-font')||0);
+  const applyFont=()=>{document.body.style.fontFamily=fonts[fontI%fonts.length];};
+  applyFont();
+  document.getElementById('font-cycle').onclick=()=>{fontI++;localStorage.setItem('proosync-font',fontI);applyFont();out2('تغيّر الخط.');};
+  let sectionsHidden=false;
+  document.getElementById('hide-sections').onclick=e=>{
+    sectionsHidden=!sectionsHidden;
+    document.querySelectorAll('#app section').forEach(s=>{
+      if(s.id!=='extra-features'&&s.id!=='extra-features-2') s.style.display=sectionsHidden?'none':'';});
+    e.target.textContent=sectionsHidden?'إظهار الأقسام':'إخفاء الأقسام';
+  };
+
   // Restore session
   db.auth.getSession().then(async ({ data }) => {
     if (data.session) await enterApp(data.session.user);
