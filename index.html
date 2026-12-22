@@ -328,6 +328,9 @@
     </section>
   </section>
 </main>
+  <button id="ai-fab" type="button">🤖 اسأل الذكاء</button>
+  <div id="ai-panel" class="hidden">
+    <div id="ai-head"><span>🤖 ذكاء ProoSync</span><button id="ai-close" class="secondary" type="button">إغلاق</button></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
   const SUPABASE_URL = 'https://gotjvtepfmhzqvkynbgk.supabase.co';
@@ -1323,9 +1326,6 @@
   });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
-  <button id="ai-fab" type="button">🤖 اسأل الذكاء</button>
-  <div id="ai-panel" class="hidden">
-    <div id="ai-head"><span>🤖 ذكاء ProoSync</span><button id="ai-close" class="secondary" type="button">إغلاق</button></div>
     <div id="ai-messages"></div>
     <form id="ai-form">
       <input id="ai-input" placeholder="اسأل أي سؤال..." autocomplete="off">
