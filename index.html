@@ -1591,10 +1591,14 @@
   function renderSuggestions() {
     const now = Date.now();
     const recent = recentSuggestions().filter(s => now - s.at < 3 * 24 * 60 * 60 * 1000);
-    let pool = suggestionPool.filter(([text]) => !recent.some(s => s.text === text)
+    const available = level => suggestionPool.filter(([text, l]) => l === level
+      && !recent.some(s => s.text === text)
       && !tasks.some(t => t.text === text && !t.done && !t.deleted_at));
-    if (pool.length < 3) pool = suggestionPool.slice();
-    const picks = pool.sort(() => Math.random() - 0.5).slice(0, 3);
+    let easy = available('سهلة'), medium = available('متوسطة');
+    if (easy.length < 2) easy = suggestionPool.filter(([, l]) => l === 'سهلة');
+    if (medium.length < 1) medium = suggestionPool.filter(([, l]) => l === 'متوسطة');
+    const shuffle = a => a.slice().sort(() => Math.random() - 0.5);
+    const picks = shuffle([...shuffle(easy).slice(0, 2), ...shuffle(medium).slice(0, 1)]);
     const saved = recent.concat(picks.map(([text]) => ({ text, at: now })));
     localStorage.setItem('proosync-suggested', JSON.stringify(saved));
     $('suggest-list').innerHTML = '';
@@ -1609,10 +1613,12 @@
       add.type = 'button';
       add.textContent = 'أضفها';
       add.onclick = async () => {
-        await db.from('tasks').insert({
-          user_id: currentUser.id, text, due: localDate(0),
-          category: 'شخصي', priority: level === 'سهلة' ? 'منخفضة' : 'متوسطة'
+        const { error } = await db.from('tasks').insert({
+          user_id: currentUser.id, text, done: false, due: localDate(0),
+          category: 'شخصي', priority: level === 'سهلة' ? 'منخفضة' : 'متوسطة',
+          notes: '', repeat: '', subtasks: [], tags: '', status: 'جديدة'
         });
+        if (error) { alert('ما انضافت المهمة: ' + error.message); return; }
         add.textContent = 'انضافت';
         add.disabled = true;
         loadTasks();
@@ -1624,6 +1630,7 @@
   $('suggest-refresh').onclick = renderSuggestions;
   const origEnter2 = enterApp;
   enterApp = async user => { await origEnter2(user); renderSuggestions(); };
+  setTimeout(() => { if (currentUser && !$('suggest-list').children.length) renderSuggestions(); }, 1500);
 
   // Restore session
   db.auth.getSession().then(async ({ data }) => {
