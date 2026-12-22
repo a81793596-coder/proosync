@@ -10,36 +10,163 @@
   main { max-width: 560px; margin: auto; }
   h1 { margin: 0 0 4px; font-size: 32px; }
   p { color: #94a3b8; margin: 0 0 20px; }
-  form { display: flex; gap: 8px; }
-  input { flex: 1; padding: 14px; border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: inherit; font-size: 16px; }
-  button { padding: 14px 18px; border: 0; border-radius: 12px; background: #22c55e; color: #052e16; font-weight: 700; cursor: pointer; }
+  form { display: flex; flex-direction: column; gap: 10px; }
+  input { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: inherit; font-size: 16px; }
+  button { padding: 14px 18px; border: 0; border-radius: 12px; background: #22c55e; color: #052e16; font-weight: 700; cursor: pointer; font-size: 16px; }
+  button.secondary { background: #334155; color: #f8fafc; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .tabs button { flex: 1; background: #1e293b; color: #94a3b8; }
+  .tabs button.active { background: #22c55e; color: #052e16; }
+  .error { display: none; background: #450a0a; color: #fca5a5; padding: 12px; border-radius: 12px; margin-bottom: 12px; }
+  .hint { color: #94a3b8; font-size: 14px; margin: 0; }
+  .hidden { display: none !important; }
+  #task-form { flex-direction: row; }
+  #task-form input { flex: 1; }
   ul { list-style: none; padding: 0; }
   li { display: flex; align-items: center; gap: 10px; background: #1e293b; padding: 14px; border-radius: 12px; margin-top: 10px; }
   li span { flex: 1; }
   li.done span { text-decoration: line-through; color: #94a3b8; }
-  li button { padding: 6px 10px; background: #334155; color: #f8fafc; }
+  li button { padding: 6px 10px; background: #334155; color: #f8fafc; font-size: 14px; }
   #progress { margin-top: 16px; color: #94a3b8; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+  .topbar button { padding: 10px 14px; }
 </style>
 </head>
 <body>
 <main>
   <h1>ProoSync</h1>
   <p>مهامك اليومية، محفوظة في متصفحك.</p>
-  <form id="form">
-    <input id="input" placeholder="اكتب مهمة جديدة..." autocomplete="off">
-    <button>أضف</button>
-  </form>
-  <ul id="list"></ul>
-  <div id="progress"></div>
+
+  <section id="auth">
+    <div class="tabs">
+      <button id="tab-login" class="active" type="button">تسجيل الدخول</button>
+      <button id="tab-register" type="button">إنشاء حساب</button>
+    </div>
+    <div id="error" class="error"></div>
+
+    <form id="login-form">
+      <input id="login-id" placeholder="البريد الإلكتروني أو اسم الحساب" autocomplete="username">
+      <input id="login-password" type="password" placeholder="كلمة السر" autocomplete="current-password">
+      <button>دخول</button>
+    </form>
+
+    <form id="register-form" class="hidden">
+      <input id="reg-email" type="email" placeholder="البريد الإلكتروني" autocomplete="email">
+      <input id="reg-username" placeholder="اسم الحساب (إنجليزي بدون مسافات)" autocomplete="username">
+      <input id="reg-nickname" placeholder="الاسم المستعار">
+      <input id="reg-password" type="password" placeholder="كلمة السر" autocomplete="new-password">
+      <p class="hint">كلمة السر: 8 أحرف على الأقل، فيها حرف كبير وحرف صغير ورقم واحد على الأقل.</p>
+      <button>إنشاء الحساب</button>
+    </form>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="topbar">
+      <strong id="welcome"></strong>
+      <button id="logout" class="secondary" type="button">تسجيل الخروج</button>
+    </div>
+    <form id="task-form">
+      <input id="input" placeholder="اكتب مهمة جديدة..." autocomplete="off">
+      <button>أضف</button>
+    </form>
+    <ul id="list"></ul>
+    <div id="progress"></div>
+  </section>
 </main>
 <script>
-  const list = document.getElementById('list');
-  const input = document.getElementById('input');
-  const progress = document.getElementById('progress');
-  let tasks = JSON.parse(localStorage.getItem('proosync-tasks') || '[]');
+  const $ = id => document.getElementById(id);
+  const usersKey = 'proosync-users';
+  const sessionKey = 'proosync-session';
+  let users = JSON.parse(localStorage.getItem(usersKey) || '[]');
+  let currentUser = null;
+  let tasks = [];
 
-  function save() { localStorage.setItem('proosync-tasks', JSON.stringify(tasks)); }
+  function showError(msg) {
+    const e = $('error');
+    e.textContent = msg;
+    e.style.display = msg ? 'block' : 'none';
+  }
+  function saveUsers() { localStorage.setItem(usersKey, JSON.stringify(users)); }
+
+  async function hash(text) {
+    const data = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest('SHA-256', data);
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function validatePassword(pw) {
+    if (pw.length < 8) return 'كلمة السر قصيرة: لازم 8 أحرف على الأقل.';
+    if (!/[A-Z]/.test(pw)) return 'كلمة السر ناقصها حرف كبير (A-Z).';
+    if (!/[a-z]/.test(pw)) return 'كلمة السر ناقصها حرف صغير (a-z).';
+    if (!/[0-9]/.test(pw)) return 'كلمة السر ناقصها رقم واحد على الأقل.';
+    return '';
+  }
+
+  function switchTab(register) {
+    $('tab-login').classList.toggle('active', !register);
+    $('tab-register').classList.toggle('active', register);
+    $('login-form').classList.toggle('hidden', register);
+    $('register-form').classList.toggle('hidden', !register);
+    showError('');
+  }
+  $('tab-login').onclick = () => switchTab(false);
+  $('tab-register').onclick = () => switchTab(true);
+
+  $('register-form').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('reg-email').value.trim().toLowerCase();
+    const username = $('reg-username').value.trim();
+    const nickname = $('reg-nickname').value.trim();
+    const password = $('reg-password').value;
+    if (!email || !username || !nickname || !password) return showError('عبّ كل الخانات أولاً.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showError('البريد الإلكتروني غير صحيح.');
+    if (!/^[A-Za-z0-9_.-]+$/.test(username)) return showError('اسم الحساب لازم يكون إنجليزياً بدون مسافات.');
+    const pwError = validatePassword(password);
+    if (pwError) return showError(pwError);
+    if (users.some(u => u.email === email)) return showError('هذا البريد مسجل من قبل، سجل دخولك.');
+    if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) return showError('اسم الحساب هذا مأخوذ، اختر غيره.');
+    const salt = Math.random().toString(36).slice(2);
+    users.push({ email, username, nickname, salt, passwordHash: await hash(salt + password) });
+    saveUsers();
+    loginAs(users[users.length - 1]);
+  };
+
+  $('login-form').onsubmit = async e => {
+    e.preventDefault();
+    const id = $('login-id').value.trim();
+    const password = $('login-password').value;
+    if (!id || !password) return showError('عبّ خانة البريد أو اسم الحساب وكلمة السر.');
+    const user = users.find(u =>
+      u.email === id.toLowerCase() || u.username.toLowerCase() === id.toLowerCase());
+    if (!user) return showError('ما لقينا حساباً بهذا البريد أو اسم الحساب.');
+    if (await hash(user.salt + password) !== user.passwordHash)
+      return showError('كلمة السر غلط، تأكد منها وحاول مرة ثانية.');
+    loginAs(user);
+  };
+
+  function loginAs(user) {
+    currentUser = user;
+    localStorage.setItem(sessionKey, user.username);
+    $('auth').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    $('welcome').textContent = 'أهلاً ' + user.nickname;
+    tasks = JSON.parse(localStorage.getItem('proosync-tasks-' + user.username) || '[]');
+    render();
+  }
+
+  $('logout').onclick = () => {
+    localStorage.removeItem(sessionKey);
+    currentUser = null;
+    $('app').classList.add('hidden');
+    $('auth').classList.remove('hidden');
+    switchTab(false);
+  };
+
+  function saveTasks() {
+    localStorage.setItem('proosync-tasks-' + currentUser.username, JSON.stringify(tasks));
+  }
   function render() {
+    const list = $('list');
     list.innerHTML = '';
     tasks.forEach((task, i) => {
       const li = document.createElement('li');
@@ -48,25 +175,30 @@
       span.textContent = task.text;
       const toggle = document.createElement('button');
       toggle.textContent = task.done ? 'رجّعها' : 'تم';
-      toggle.onclick = () => { task.done = !task.done; save(); render(); };
+      toggle.onclick = () => { task.done = !task.done; saveTasks(); render(); };
       const del = document.createElement('button');
       del.textContent = 'حذف';
-      del.onclick = () => { tasks.splice(i, 1); save(); render(); };
+      del.onclick = () => { tasks.splice(i, 1); saveTasks(); render(); };
       li.append(span, toggle, del);
       list.appendChild(li);
     });
     const done = tasks.filter(t => t.done).length;
-    progress.textContent = tasks.length ? `أنجزت ${done} من ${tasks.length} مهمة` : 'ما عندك مهام بعد، أضف أول مهمة.';
+    $('progress').textContent = tasks.length
+      ? `أنجزت ${done} من ${tasks.length} مهمة`
+      : 'ما عندك مهام بعد، أضف أول مهمة.';
   }
-  document.getElementById('form').onsubmit = e => {
+  $('task-form').onsubmit = e => {
     e.preventDefault();
-    const text = input.value.trim();
+    const text = $('input').value.trim();
     if (!text) return;
     tasks.unshift({ text, done: false });
-    input.value = '';
-    save(); render();
+    $('input').value = '';
+    saveTasks(); render();
   };
-  render();
+
+  const saved = localStorage.getItem(sessionKey);
+  const savedUser = users.find(u => u.username === saved);
+  if (savedUser) loginAs(savedUser);
 </script>
 </body>
 </html>
