@@ -63,6 +63,13 @@
   .cal .today { outline: 2px solid #22c55e; }
   .cal .has { background: rgba(34,197,94,.25); font-weight: bold; }
   .cal small { display: block; font-size: 11px; color: #94a3b8; }
+  body.simple { font-size: 20px; }
+  body.simple button, body.simple input, body.simple select { font-size: 19px; padding: 18px; }
+  .tag { background: rgba(56,189,248,.2); border-radius: 999px; padding: 2px 10px; font-size: 12px; margin-inline-start: 6px; }
+  .week { display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; margin-top: 12px; }
+  .week div { background: rgba(148,163,184,.12); border-radius: 10px; padding: 8px 4px; font-size: 12px; min-height: 70px; }
+  .week b { display: block; text-align: center; margin-bottom: 6px; }
+  li[draggable="true"] { cursor: grab; }
 </style>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
@@ -123,6 +130,22 @@
       <div class="stat"><b id="stat-done">0</b><span>منجزة</span></div>
       <div class="stat"><b id="stat-total">0</b><span>كل المهام</span></div>
     </div>
+    <div class="row" style="margin-bottom:12px">
+      <button id="lang-toggle" class="secondary chip" type="button">English</button>
+      <button id="simple-toggle" class="secondary chip" type="button">الوضع البسيط</button>
+      <button id="voice-add" class="secondary chip" type="button">🎤 أضف بصوتك</button>
+      <button id="templates-btn" class="secondary chip" type="button">قوالب جاهزة</button>
+    </div>
+    <div id="gamify" class="hint" style="margin-bottom:12px"></div>
+    <div id="chart" style="margin-bottom:12px"></div>
+    <section class="card" style="margin-top:0;margin-bottom:16px">
+      <h2>مؤقت التركيز ⏱️</h2>
+      <div id="pomo-time" style="font-size:40px;font-weight:bold;text-align:center">25:00</div>
+      <div class="row" style="margin-top:10px">
+        <button id="pomo-start" type="button">ابدأ التركيز</button>
+        <button id="pomo-reset" class="secondary" type="button">صفّر المؤقت</button>
+      </div>
+    </section>
     <form id="task-form">
       <input id="input" placeholder="اكتب مهمة جديدة..." autocomplete="off">
       <button>أضف</button>
@@ -139,6 +162,10 @@
     <input id="notes" placeholder="ملاحظات على المهمة (اختياري)" style="width:100%;margin-top:10px;box-sizing:border-box">
     <input id="subtasks" placeholder="مهام فرعية، افصل بينها بفاصلة (اختياري)" style="width:100%;margin-top:10px;box-sizing:border-box">
     <div class="row" style="margin-top:10px">
+      <input id="tags" placeholder="وسوم، افصل بفاصلة (مثال: مهم، عائلة)">
+      <input id="due-time" type="time" title="وقت المهمة">
+    </div>
+    <div class="row" style="margin-top:10px">
       <select id="repeat">
         <option value="">بدون تكرار</option>
         <option value="daily">تتكرر كل يوم</option>
@@ -147,8 +174,12 @@
       </select>
       <button id="view-toggle" class="secondary" type="button">عرض التقويم</button>
       <button id="notify" class="secondary" type="button">فعّل التنبيهات</button>
+      <button id="week-toggle" class="secondary" type="button">العرض الأسبوعي</button>
+      <button id="archive-toggle" class="secondary" type="button">الأرشيف</button>
     </div>
     <div id="calendar" class="hidden"></div>
+    <div id="week" class="hidden"></div>
+    <section id="archive" class="card hidden"><h2>الأرشيف 📦</h2><ul id="archive-list"></ul></section>
     <div class="row" style="margin-top:10px">
       <button id="due-today" class="secondary chip" type="button">موعدها اليوم</button>
       <button id="due-tomorrow" class="secondary chip" type="button">موعدها بكره</button>
@@ -182,6 +213,10 @@
 
     <section class="card">
       <h2>حسابي</h2>
+      <div class="row" style="margin-bottom:12px">
+        <button id="avatar-btn" class="secondary" type="button">ارفع صورة حسابك</button>
+      </div>
+      <input id="avatar-file" type="file" accept="image/*" class="hidden">
       <form id="profile-form">
         <input id="profile-nickname" placeholder="الاسم المستعار">
         <button class="secondary">حفظ الاسم المستعار</button>
@@ -243,6 +278,7 @@
     $('welcome').textContent = 'أهلاً ' + (profile ? profile.nickname : '');
     $('profile-nickname').value = profile ? profile.nickname : '';
     $('avatar').textContent = profile ? profile.nickname.trim().charAt(0) : 'ع';
+    if (profile && profile.avatar) showAvatar(profile.avatar);
     await loadTasks();
   }
   function leaveApp() {
@@ -311,10 +347,11 @@
 
   // Tasks (synced on the server)
   async function loadTasks() {
-    const { data, error } = await db.from('tasks').select('*').is('deleted_at', null).order('created_at', { ascending: false });
+    const { data, error } = await db.from('tasks').select('*').is('deleted_at', null).eq('archived', false).order('sort_order', { ascending: true }).order('created_at', { ascending: false });
     tasks = error ? [] : data;
     await loadTrash();
     render();
+    renderGamify();
     if (calendarOn) renderCalendar();
   }
   let editingId = null;
@@ -326,6 +363,8 @@
       text, due: $('due').value || null, notes: $('notes').value.trim() || null,
       category: $('category').value, priority: $('priority').value,
       repeat: $('repeat').value || null,
+      tags: $('tags').value.trim() || null,
+      due_time: $('due-time').value || null,
       subtasks: $('subtasks').value.split(/[,،]/).map(s => s.trim()).filter(Boolean)
         .map(t => ({ text: t, done: false }))
     };
@@ -334,7 +373,7 @@
       : await db.from('tasks').insert({ user_id: currentUser.id, done: false, ...fields });
     if (!error) {
       editingId = null;
-      $('input').value = ''; $('notes').value = ''; $('subtasks').value = ''; $('repeat').value = '';
+      $('input').value = ''; $('notes').value = ''; $('subtasks').value = ''; $('repeat').value = ''; $('tags').value = ''; $('due-time').value = '';
       document.querySelector('#task-form button').textContent = 'أضف';
       await loadTasks();
     }
@@ -378,11 +417,18 @@
       span.textContent = task.text;
       const meta = document.createElement('small');
       meta.className = 'meta';
-      const parts = [task.category || 'أخرى', 'أولوية ' + (task.priority || 'متوسطة')];
+      const catColors = { 'شغل': '🔵', 'بيت': '🟠', 'شخصي': '🟣', 'أخرى': '⚪' };
+      const parts = [(catColors[task.category] || '⚪') + ' ' + (task.category || 'أخرى'), 'أولوية ' + (task.priority || 'متوسطة')];
+      if (task.due_time) parts.push('الساعة ' + task.due_time.slice(0,5));
       if (task.due) parts.push(task.due < today && !task.done ? 'فات موعدها: ' + task.due
         : task.due === today ? 'موعدها اليوم' : 'موعدها: ' + task.due);
       if (task.repeat) parts.push(task.repeat === 'daily' ? 'تتكرر يومياً' : task.repeat === 'weekly' ? 'تتكرر أسبوعياً' : 'تتكرر شهرياً');
       meta.textContent = parts.join(' · ') + (task.notes ? ' — ' + task.notes : '');
+      if (task.tags) task.tags.split(/[,،]/).map(s => s.trim()).filter(Boolean).forEach(tag => {
+        const chip = document.createElement('span');
+        chip.className = 'tag'; chip.textContent = '#' + tag;
+        meta.appendChild(chip);
+      });
       (task.subtasks || []).forEach((sub, si) => {
         const row = document.createElement('span');
         row.className = 'sub';
@@ -404,7 +450,7 @@
       toggle.textContent = task.done ? 'رجّع' : 'تم';
       toggle.className = 'secondary';
       toggle.onclick = async () => {
-        await db.from('tasks').update({ done: !task.done }).eq('id', task.id);
+        await db.from('tasks').update({ done: !task.done, completed_at: !task.done ? new Date().toISOString() : null }).eq('id', task.id);
         if (!task.done && task.repeat) {
           const base = task.due ? new Date(task.due + 'T00:00:00') : new Date();
           if (task.repeat === 'daily') base.setDate(base.getDate() + 1);
@@ -431,6 +477,8 @@
         $('priority').value = task.priority || 'متوسطة';
         $('repeat').value = task.repeat || '';
         $('subtasks').value = (task.subtasks || []).map(s => s.text).join(', ');
+        $('tags').value = task.tags || '';
+        $('due-time').value = task.due_time || '';
         document.querySelector('#task-form button').textContent = 'احفظ التعديل';
         $('input').focus();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -442,7 +490,30 @@
         await db.from('tasks').update({ deleted_at: new Date().toISOString() }).eq('id', task.id);
         await loadTasks();
       };
-      li.append(dot, span, toggle, edit, del);
+      li.draggable = true;
+      li.ondragstart = e => e.dataTransfer.setData('text/plain', task.id);
+      li.ondragover = e => e.preventDefault();
+      li.ondrop = async e => {
+        e.preventDefault();
+        const draggedId = e.dataTransfer.getData('text/plain');
+        if (!draggedId || draggedId === task.id) return;
+        const ids = tasks.map(t => t.id).filter(id => id !== draggedId);
+        ids.splice(ids.indexOf(task.id), 0, draggedId);
+        await Promise.all(ids.map((id, i) => db.from('tasks').update({ sort_order: i }).eq('id', id)));
+        await loadTasks();
+      };
+      if (task.done) {
+        const arch = document.createElement('button');
+        arch.textContent = 'أرشف';
+        arch.className = 'secondary';
+        arch.onclick = async () => {
+          await db.from('tasks').update({ archived: true }).eq('id', task.id);
+          await loadTasks();
+        };
+        li.append(dot, span, toggle, edit, arch, del);
+      } else {
+        li.append(dot, span, toggle, edit, del);
+      }
       list.appendChild(li);
     });
     const done = tasks.filter(t => t.done).length;
@@ -514,6 +585,159 @@
   };
 
 
+
+
+  // Points, levels, streak, chart
+  function renderGamify() {
+    const doneTasks = tasks.filter(t => t.done);
+    const points = doneTasks.length * 10;
+    const level = Math.floor(points / 100) + 1;
+    const badges = [];
+    if (doneTasks.length >= 1) badges.push('🏅 أول إنجاز');
+    if (doneTasks.length >= 10) badges.push('🔥 عشرة إنجازات');
+    if (doneTasks.length >= 50) badges.push('🏆 خمسون إنجازاً');
+    const days = new Set(doneTasks.filter(t => t.completed_at).map(t => t.completed_at.slice(0, 10)));
+    let streak = 0; const cursor = new Date();
+    while (days.has(cursor.toISOString().slice(0, 10))) { streak++; cursor.setDate(cursor.getDate() - 1); }
+    $('gamify').textContent = `⭐ نقاطك ${points} · مستواك ${level} · سلسلة أيامك ${streak} 🔥` + (badges.length ? ' · ' + badges.join(' ') : '');
+    const bars = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const count = doneTasks.filter(t => t.completed_at && t.completed_at.slice(0, 10) === key).length;
+      bars.push(`<div style="flex:1;text-align:center"><div style="background:#22c55e;border-radius:6px;height:${8 + count * 18}px"></div><small>${d.getDate()}/${d.getMonth() + 1}<br>${count}</small></div>`);
+    }
+    $('chart').innerHTML = '<div class="hint">إنجازك آخر 7 أيام</div><div style="display:flex;gap:6px;align-items:flex-end;margin-top:6px">' + bars.join('') + '</div>';
+  }
+
+  // Pomodoro
+  let pomoSeconds = 25 * 60, pomoTimer = null;
+  function pomoShow() {
+    $('pomo-time').textContent = String(Math.floor(pomoSeconds / 60)).padStart(2, '0') + ':' + String(pomoSeconds % 60).padStart(2, '0');
+  }
+  $('pomo-start').onclick = () => {
+    if (pomoTimer) { clearInterval(pomoTimer); pomoTimer = null; $('pomo-start').textContent = 'ابدأ التركيز'; return; }
+    $('pomo-start').textContent = 'أوقف مؤقتاً';
+    pomoTimer = setInterval(() => {
+      pomoSeconds--;
+      pomoShow();
+      if (pomoSeconds <= 0) {
+        clearInterval(pomoTimer); pomoTimer = null;
+        $('pomo-start').textContent = 'ابدأ التركيز';
+        if ('Notification' in window && Notification.permission === 'granted')
+          new Notification('ProoSync', { body: 'خلص وقت التركيز، خذ استراحة!' });
+        alert('خلص وقت التركيز، خذ استراحة!');
+      }
+    }, 1000);
+  };
+  $('pomo-reset').onclick = () => { clearInterval(pomoTimer); pomoTimer = null; pomoSeconds = 25 * 60; pomoShow(); $('pomo-start').textContent = 'ابدأ التركيز'; };
+
+  // Templates
+  $('templates-btn').onclick = async () => {
+    const templates = {
+      '1': ['تجهيز شنطة السفر', 'حجز الفندق', 'حجز الطيران', 'مراجعة الجواز'],
+      '2': ['شراء خضار', 'شراء لحم', 'شراء خبز', 'شراء حليب'],
+      '3': ['مراجعة البريد', 'اجتماع الفريق', 'كتابة التقرير', 'متابعة المهام']
+    };
+    const choice = prompt('اختر قالباً برقمه:\n1 سفر\n2 تسوق\n3 شغل');
+    if (!templates[choice]) return;
+    await db.from('tasks').insert(templates[choice].map(text => ({ user_id: currentUser.id, text, done: false, category: 'أخرى', priority: 'متوسطة' })));
+    await loadTasks();
+  };
+
+  // Voice add
+  $('voice-add').onclick = () => {
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Rec) { alert('متصفحك لا يدعم الإضافة بالصوت، جرّب كروم.'); return; }
+    const rec = new Rec();
+    rec.lang = 'ar-SA';
+    rec.onresult = e => { $('input').value = e.results[0][0].transcript; $('input').focus(); };
+    rec.start();
+  };
+
+  // Simple mode + language
+  $('simple-toggle').onclick = () => document.body.classList.toggle('simple');
+  let english = false;
+  $('lang-toggle').onclick = () => {
+    english = !english;
+    document.documentElement.lang = english ? 'en' : 'ar';
+    document.documentElement.dir = english ? 'ltr' : 'rtl';
+    $('lang-toggle').textContent = english ? 'العربية' : 'English';
+    $('input').placeholder = english ? 'Write a new task...' : 'اكتب مهمة جديدة...';
+    $('search').placeholder = english ? 'Search your tasks...' : 'ابحث في مهامك...';
+  };
+
+  // Week view
+  let weekOn = false;
+  $('week-toggle').onclick = () => {
+    weekOn = !weekOn;
+    $('week').classList.toggle('hidden', !weekOn);
+    if (!weekOn) return;
+    const names = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+    let html = '<div class="week">';
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(); d.setDate(d.getDate() + i);
+      const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const dayTasks = tasks.filter(t => t.due === key && !t.done);
+      html += `<div><b>${names[d.getDay()]} ${d.getDate()}</b>` + dayTasks.map(t => '• ' + t.text).join('<br>') + '</div>';
+    }
+    $('week').innerHTML = html + '</div>';
+  };
+
+  // Archive
+  $('archive-toggle').onclick = async () => {
+    const box = $('archive');
+    box.classList.toggle('hidden');
+    if (box.classList.contains('hidden')) return;
+    const { data } = await db.from('tasks').select('*').eq('archived', true).is('deleted_at', null);
+    const list = $('archive-list');
+    list.innerHTML = '';
+    (data || []).forEach(task => {
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      span.textContent = task.text;
+      const back = document.createElement('button');
+      back.textContent = 'رجّعها';
+      back.className = 'secondary';
+      back.onclick = async () => {
+        await db.from('tasks').update({ archived: false }).eq('id', task.id);
+        await loadTasks();
+        $('archive-toggle').click(); $('archive-toggle').click();
+      };
+      li.append(span, back);
+      list.appendChild(li);
+    });
+    if (!data || !data.length) list.innerHTML = '<li>الأرشيف فارغ.</li>';
+  };
+
+  // Avatar upload (stored on profile)
+  $('avatar-btn').onclick = () => $('avatar-file').click();
+  $('avatar-file').onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const img = new Image();
+      img.onload = async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 96;
+        canvas.getContext('2d').drawImage(img, 0, 0, 96, 96);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        await db.from('profiles').update({ avatar: dataUrl }).eq('id', currentUser.id);
+        showAvatar(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+  function showAvatar(dataUrl) {
+    if (!dataUrl) return;
+    $('avatar').innerHTML = '';
+    const img = document.createElement('img');
+    img.src = dataUrl;
+    img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover';
+    $('avatar').appendChild(img);
+  }
 
   // Trash (soft delete)
   let trash = [];
