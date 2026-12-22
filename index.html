@@ -151,7 +151,7 @@
   const $ = id => document.getElementById(id);
   let currentUser = null, currentProfile = null, tasks = [];
 
-  function showError(msg) { $('error').textContent = msg; }
+  function showError(msg) { const el = $('error'); el.textContent = msg; el.style.display = msg ? 'block' : 'none'; }
   function validatePassword(pw) {
     if (pw.length < 8) return 'كلمة السر قصيرة: لازم 8 أحرف على الأقل.';
     if (!/[A-Z]/.test(pw)) return 'كلمة السر ناقصها حرف كبير (A-Z).';
