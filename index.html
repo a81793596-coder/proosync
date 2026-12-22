@@ -1613,15 +1613,21 @@
       add.type = 'button';
       add.textContent = 'أضفها';
       add.onclick = async () => {
+        add.textContent = 'جارٍ الإضافة...';
+        add.disabled = true;
+        try {
         const { error } = await db.from('tasks').insert({
           user_id: currentUser.id, text, done: false, due: localDate(0),
           category: 'شخصي', priority: level === 'سهلة' ? 'منخفضة' : 'متوسطة',
           notes: '', repeat: '', subtasks: [], tags: '', status: 'جديدة'
         });
-        if (error) { alert('ما انضافت المهمة: ' + error.message); return; }
+        if (error) { add.textContent = 'أضفها'; add.disabled = false; alert('ما انضافت المهمة: ' + error.message); return; }
         add.textContent = 'انضافت';
-        add.disabled = true;
         loadTasks();
+        } catch (e) {
+          add.textContent = 'أضفها'; add.disabled = false;
+          alert('ما انضافت المهمة: ' + e.message);
+        }
       };
       row.append(label, add);
       $('suggest-list').append(row);
