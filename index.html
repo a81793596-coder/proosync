@@ -102,6 +102,12 @@
   #ai-panel:not(.hidden) { animation:popIn .4s cubic-bezier(.2,.9,.3,1.25); }
   .page-anim { animation:fadeUp .5s both; }
   input:focus, select:focus, textarea:focus { outline:2px solid #22c55e; outline-offset:1px; transition:outline .2s; }
+
+  /* In-page buttons hide on scroll up, appear on scroll down */
+  #app button, #auth button { transition: opacity .45s ease, transform .45s cubic-bezier(.2,.9,.3,1.15); }
+  body.buttons-hidden #app button, body.buttons-hidden #auth button {
+    opacity: 0; transform: translateY(18px) scale(.92); pointer-events: none;
+  }
   @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
   body.light #bottom-nav { background: rgba(255,255,255,.96); border-top-color: #cbd5e1; }
   #bottom-nav button { flex: 1; background: none; color: inherit; padding: 8px 2px; font-size: 13px; border-radius: 12px; }
@@ -1457,13 +1463,16 @@
     if (y > lastScrollY + 6) {
       $('bottom-nav').classList.remove('nav-hidden');
       $('ai-fab').classList.remove('nav-hidden');
+      document.body.classList.remove('buttons-hidden');
     } else if (y < lastScrollY - 6 && y > 140) {
       $('bottom-nav').classList.add('nav-hidden');
       $('ai-fab').classList.add('nav-hidden');
+      document.body.classList.add('buttons-hidden');
     }
     if (y <= 140) {
       $('bottom-nav').classList.remove('nav-hidden');
       $('ai-fab').classList.remove('nav-hidden');
+      document.body.classList.remove('buttons-hidden');
     }
     lastScrollY = y;
   }, { passive: true });
