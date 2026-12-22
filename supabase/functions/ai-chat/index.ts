@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const prompt = "أنت ذكاء تطبيق ProoSync للمهام. جاوب بالعربية البسيطة عن أي سؤال، داخل التطبيق أو خارجه.\n\n"
+    const prompt = "أنت ذكاء تطبيق ProSync للمهام. جاوب بالعربية البسيطة عن أي سؤال، داخل التطبيق أو خارجه.\n\n"
       + (messages || []).slice(-10).map((m: any) => (m.role === "user" ? "المستخدم: " : "الذكاء: ") + m.content).join("\n");
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent", {
       method: "POST",
