@@ -173,6 +173,14 @@
     <button id="clear-done" class="secondary" type="button" style="margin-top:12px">احذف كل المنجز</button>
 
     <section class="card">
+      <h2>المحذوفات 🗑️</h2>
+      <p class="hint">المهام المحذوفة تبقى هنا، تقدر ترجعها أو تحذفها نهائياً.</p>
+      <ul id="trash-list"></ul>
+      <div id="trash-empty" class="hint">المحذوفات فارغة.</div>
+      <button id="empty-trash" class="secondary" type="button" style="margin-top:10px">أفرغ المحذوفات نهائياً</button>
+    </section>
+
+    <section class="card">
       <h2>حسابي</h2>
       <form id="profile-form">
         <input id="profile-nickname" placeholder="الاسم المستعار">
@@ -303,8 +311,9 @@
 
   // Tasks (synced on the server)
   async function loadTasks() {
-    const { data, error } = await db.from('tasks').select('*').order('created_at', { ascending: false });
+    const { data, error } = await db.from('tasks').select('*').is('deleted_at', null).order('created_at', { ascending: false });
     tasks = error ? [] : data;
+    await loadTrash();
     render();
     if (calendarOn) renderCalendar();
   }
@@ -430,7 +439,7 @@
       del.textContent = 'حذف';
       del.className = 'secondary';
       del.onclick = async () => {
-        await db.from('tasks').delete().eq('id', task.id);
+        await db.from('tasks').update({ deleted_at: new Date().toISOString() }).eq('id', task.id);
         await loadTasks();
       };
       li.append(dot, span, toggle, edit, del);
@@ -505,6 +514,44 @@
   };
 
 
+
+  // Trash (soft delete)
+  let trash = [];
+  async function loadTrash() {
+    const { data, error } = await db.from('tasks').select('*').not('deleted_at', 'is', null)
+      .order('deleted_at', { ascending: false });
+    trash = error ? [] : data;
+    const list = $('trash-list');
+    list.innerHTML = '';
+    $('trash-empty').style.display = trash.length ? 'none' : 'block';
+    trash.forEach(task => {
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      span.textContent = task.text;
+      const restore = document.createElement('button');
+      restore.textContent = 'استرجع';
+      restore.className = 'secondary';
+      restore.onclick = async () => {
+        await db.from('tasks').update({ deleted_at: null }).eq('id', task.id);
+        await loadTasks();
+      };
+      const purge = document.createElement('button');
+      purge.textContent = 'احذف نهائياً';
+      purge.className = 'secondary';
+      purge.onclick = async () => {
+        await db.from('tasks').delete().eq('id', task.id);
+        await loadTasks();
+      };
+      li.append(span, restore, purge);
+      list.appendChild(li);
+    });
+  }
+  $('empty-trash').onclick = async () => {
+    if (!trash.length) return;
+    await db.from('tasks').delete().in('id', trash.map(t => t.id));
+    await loadTasks();
+  };
+
   // Calendar view
   let calendarOn = false;
   $('view-toggle').onclick = () => {
@@ -541,7 +588,7 @@
   $('clear-done').onclick = async () => {
     const doneIds = tasks.filter(t => t.done).map(t => t.id);
     if (!doneIds.length) return;
-    await db.from('tasks').delete().in('id', doneIds);
+    await db.from('tasks').update({ deleted_at: new Date().toISOString() }).in('id', doneIds);
     await loadTasks();
   };
 
