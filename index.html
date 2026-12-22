@@ -357,7 +357,10 @@
 
   // Tasks (synced on the server)
   async function loadTasks() {
-    const { data, error } = await db.from('tasks').select('*').is('deleted_at', null).eq('archived', false).order('sort_order', { ascending: true }).order('created_at', { ascending: false });
+    const myUsername = currentProfile ? currentProfile.username.toLowerCase() : '';
+    const { data, error } = await db.from('tasks').select('*').is('deleted_at', null).eq('archived', false)
+      .or(`user_id.eq.${currentUser.id},shared_with.eq.${myUsername}`)
+      .order('sort_order', { ascending: true }).order('created_at', { ascending: false });
     tasks = error ? [] : data;
     await loadTrash();
     render();
