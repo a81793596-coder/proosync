@@ -231,7 +231,7 @@
     <div id="more-stats" class="hint" style="margin-bottom:12px"></div>
     <div id="chart" style="margin-bottom:12px"></div>
     <section class="card" style="margin-top:0;margin-bottom:16px">
-      <h2>مؤقت التركيز ⏱</h2>
+      <h2>مؤقت التركيز </h2>
       <div id="pomo-time" style="font-size:40px;font-weight:bold;text-align:center">25:00</div>
       <div class="row" style="margin-top:10px">
         <button id="pomo-start" type="button">ابدأ التركيز</button>
@@ -589,7 +589,7 @@
       if (task.list_name) parts.push('قائمة: ' + task.list_name);
       if (task.user_id !== currentUser.id) parts.push('مشاركة معك');
       if (task.project) parts.push(' ' + task.project);
-      if (task.estimate) parts.push('⏳ ' + task.estimate + ' دقيقة');
+      if (task.estimate) parts.push(' ' + task.estimate + ' دقيقة');
       if (task.location) parts.push(' ' + task.location);
       if (task.contact) parts.push(' ' + task.contact);
       if (task.status && task.status !== 'جديدة') parts.push(task.status);
