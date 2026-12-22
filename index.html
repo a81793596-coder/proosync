@@ -151,7 +151,7 @@
   const $ = id => document.getElementById(id);
   let currentUser = null, currentProfile = null, tasks = [];
 
-  function showError(msg) { $('auth-error').textContent = msg; }
+  function showError(msg) { $('error').textContent = msg; }
   function validatePassword(pw) {
     if (pw.length < 8) return 'كلمة السر قصيرة: لازم 8 أحرف على الأقل.';
     if (!/[A-Z]/.test(pw)) return 'كلمة السر ناقصها حرف كبير (A-Z).';
@@ -162,12 +162,12 @@
 
   // Tabs
   $('tab-login').onclick = () => switchTab(true);
-  $('tab-signup').onclick = () => switchTab(false);
+  $('tab-register').onclick = () => switchTab(false);
   function switchTab(login) {
     $('tab-login').classList.toggle('active', login);
-    $('tab-signup').classList.toggle('active', !login);
+    $('tab-register').classList.toggle('active', !login);
     $('login-form').classList.toggle('hidden', !login);
-    $('signup-form').classList.toggle('hidden', login);
+    $('register-form').classList.toggle('hidden', login);
     $('reset-form').classList.add('hidden');
     showError('');
   }
@@ -190,12 +190,12 @@
   }
 
   // Sign up
-  $('signup-form').onsubmit = async e => {
+  $('register-form').onsubmit = async e => {
     e.preventDefault();
-    const email = $('signup-email').value.trim().toLowerCase();
-    const username = $('signup-username').value.trim();
-    const nickname = $('signup-nickname').value.trim();
-    const password = $('signup-password').value;
+    const email = $('reg-email').value.trim().toLowerCase();
+    const username = $('reg-username').value.trim();
+    const nickname = $('reg-nickname').value.trim();
+    const password = $('reg-password').value;
     if (!email || !username || !nickname || !password) return showError('عبّ كل الخانات أولاً.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showError('البريد الإلكتروني غير صحيح.');
     if (!/^[A-Za-z0-9_.-]+$/.test(username)) return showError('اسم الحساب لازم يكون أحرفاً إنجليزية وأرقاماً بدون مسافات.');
@@ -214,7 +214,7 @@
   // Log in with email or username
   $('login-form').onsubmit = async e => {
     e.preventDefault();
-    let identifier = $('login-identifier').value.trim();
+    let identifier = $('login-id').value.trim();
     const password = $('login-password').value;
     if (!identifier || !password) return showError('عبّ كل الخانات أولاً.');
     let email = identifier.toLowerCase();
