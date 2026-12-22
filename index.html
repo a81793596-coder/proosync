@@ -1743,13 +1743,13 @@
     + '<p class="hint">جميع الحقوق محفوظة © 2026 علي. لا يجوز نسخ التطبيق أو اسمه أو تصميمه أو إعادة نشره دون إذن مالكه.</p>'
     + '<p class="hint">الإصدار 1.0</p>'
     + '<div class="row" style="margin-top:10px">'
-    + '<a href="mailto:a81793596@gmail.com?subject=دعم%20ProSync" style="flex:1"><button type="button" style="width:100%">الدعم الفني</button></a>'
+    + '<a href="mailto:prosync.support@gmail.com?subject=دعم%20ProSync" style="flex:1"><button type="button" style="width:100%">الدعم الفني</button></a>'
     + '<button id="report-problem" class="secondary" type="button">بلّغ عن مشكلة</button>'
     + '</div>';
   $('export').closest('section').after(legalBox);
   $('report-problem').onclick = () => {
     const text = prompt('اكتب المشكلة اللي واجهتك:');
-    if (text) location.href = 'mailto:a81793596@gmail.com?subject=' + encodeURIComponent('مشكلة في ProSync') + '&body=' + encodeURIComponent(text);
+    if (text) location.href = 'mailto:prosync.support@gmail.com?subject=' + encodeURIComponent('مشكلة في ProSync') + '&body=' + encodeURIComponent(text);
   };
 
   // Restore session
