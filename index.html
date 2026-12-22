@@ -70,8 +70,14 @@
   .week div { background: rgba(148,163,184,.12); border-radius: 10px; padding: 8px 4px; font-size: 12px; min-height: 70px; }
   .week b { display: block; text-align: center; margin-bottom: 6px; }
   li[draggable="true"] { cursor: grab; }
-  #ai-fab { position: fixed; bottom: 20px; inset-inline-end: 20px; z-index: 1000; border-radius: 999px; padding: 16px 22px; font-size: 17px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
-  #ai-panel { position: fixed; bottom: 90px; inset-inline-end: 20px; width: min(380px, calc(100vw - 40px)); height: 520px; max-height: 75vh; z-index: 1000; background: #1e293b; border: 1px solid #334155; border-radius: 20px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+  #bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 999; display: flex; background: rgba(15,23,42,.96); border-top: 1px solid #334155; padding: 8px 4px calc(8px + env(safe-area-inset-bottom)); }
+  body.light #bottom-nav { background: rgba(255,255,255,.96); border-top-color: #cbd5e1; }
+  #bottom-nav button { flex: 1; background: none; color: inherit; padding: 8px 2px; font-size: 13px; border-radius: 12px; }
+  #bottom-nav button.active { background: #22c55e; color: #052e16; font-weight: bold; }
+  #settings-btn { position: fixed; top: 14px; left: 14px; z-index: 1000; border-radius: 50%; width: 46px; height: 46px; font-size: 20px; padding: 0; }
+  body { padding-bottom: 90px; }
+  #ai-fab { position: fixed; bottom: 92px; inset-inline-end: 20px; z-index: 1000; border-radius: 999px; padding: 16px 22px; font-size: 17px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  #ai-panel { position: fixed; bottom: 160px; inset-inline-end: 20px; width: min(380px, calc(100vw - 40px)); height: 520px; max-height: 75vh; z-index: 1000; background: #1e293b; border: 1px solid #334155; border-radius: 20px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
   body.light #ai-panel { background: #ffffff; border-color: #cbd5e1; }
   #ai-head { padding: 14px 16px; font-weight: bold; background: linear-gradient(90deg,#22c55e,#38bdf8); color: #052e16; display: flex; justify-content: space-between; align-items: center; }
   #ai-messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -328,6 +334,14 @@
     </section>
   </section>
 </main>
+  <button id="settings-btn" class="secondary" type="button" title="الإعدادات">⚙️</button>
+  <nav id="bottom-nav" class="hidden">
+    <button data-page="home" class="active" type="button">🏠<br>الرئيسية</button>
+    <button data-page="tasks" type="button">✅<br>المهام</button>
+    <button data-page="create" type="button">➕<br>إنشاء</button>
+    <button data-page="calendar" type="button">📅<br>التقويم</button>
+    <button data-page="account" type="button">👤<br>حسابي</button>
+  </nav>
   <button id="ai-fab" type="button">🤖 اسأل الذكاء</button>
   <div id="ai-panel" class="hidden">
     <div id="ai-head"><span>🤖 ذكاء ProoSync</span><button id="ai-close" class="secondary" type="button">إغلاق</button></div>
@@ -1338,6 +1352,63 @@
       return;
     }
     return origAiSubmit(e);
+  };
+
+
+  // Bottom navigation pages + settings gear
+  const pageElements = {
+    home: () => [document.querySelector('.stats'), $('gamify'), $('weather'), $('chart'), $('more-stats'), $('smart-box'),
+      $('pomo-time')?.closest('section')],
+    create: () => {
+      const items = [];
+      let el = $('task-form');
+      while (el && el.id !== 'calendar') { items.push(el); el = el.nextElementSibling; }
+      return items.filter(e => !e.contains($('search')));
+    },
+    tasks: () => [$('search')?.closest('.row'), $('list'), $('progress'), document.querySelector('.bar'),
+      $('clear-done'), $('kanban'), $('archive')],
+    calendar: () => [$('calendar'), $('week')],
+    account: () => [$('trash-list')?.closest('section'), $('profile-form')?.closest('section'),
+      $('export')?.closest('section')]
+  };
+  const settingsRows = () => [
+    $('lang-toggle')?.closest('.row'), $('hide-stats')?.closest('.row'),
+    $('kanban-toggle')?.closest('.row'), $('theme-color')?.closest('.row'),
+    $('smart-sort')?.closest('.row')
+  ].filter(Boolean);
+  let settingsOpen = false;
+  function showPage(page) {
+    Object.entries(pageElements).forEach(([name, get]) => {
+      get().filter(Boolean).forEach(el => { el.style.display = name === page ? '' : 'none'; });
+    });
+    if (page === 'calendar') {
+      $('calendar').classList.remove('hidden');
+      $('week').classList.remove('hidden');
+      renderCalendar();
+      if (!weekOn) $('week-toggle').click();
+    }
+    settingsRows().forEach(el => { el.style.display = settingsOpen ? '' : 'none'; });
+    document.querySelectorAll('#bottom-nav button').forEach(b =>
+      b.classList.toggle('active', b.dataset.page === page));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  document.querySelectorAll('#bottom-nav button').forEach(b =>
+    b.onclick = () => showPage(b.dataset.page));
+  $('settings-btn').onclick = () => {
+    settingsOpen = !settingsOpen;
+    settingsRows().forEach(el => { el.style.display = settingsOpen ? '' : 'none'; });
+    if (settingsOpen) window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const origEnterApp = enterApp;
+  enterApp = async user => {
+    await origEnterApp(user);
+    $('bottom-nav').classList.remove('hidden');
+    showPage('home');
+  };
+  const origLeaveApp = leaveApp;
+  leaveApp = () => {
+    origLeaveApp();
+    $('bottom-nav').classList.add('hidden');
   };
 
   // Restore session
