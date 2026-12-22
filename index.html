@@ -70,9 +70,8 @@
 
     <form id="reset-form" class="hidden">
       <input id="reset-email" type="email" placeholder="بريد الحساب الإلكتروني">
-      <input id="reset-password" type="password" placeholder="كلمة السر الجديدة" autocomplete="new-password">
-      <p class="hint">كلمة السر الجديدة: 8 أحرف على الأقل، حرف كبير وحرف صغير ورقم.</p>
-      <button>تعيين كلمة السر الجديدة</button>
+      <p class="hint">نرسل لك رسالة على بريدك فيها رابط تعيين كلمة سر جديدة.</p>
+      <button>أرسل رسالة الاسترجاع</button>
       <button id="reset-back" class="secondary" type="button">رجوع لتسجيل الدخول</button>
     </form>
 
@@ -135,7 +134,7 @@
 
     <section class="card">
       <h2>المزامنة بين أجهزتك</h2>
-      <p class="hint">صدّر بياناتك من جهاز واستوردها في جهاز ثانٍ لتنتقل حساباتك ومهامك.</p>
+      <p class="hint">حسابك ومهامك تنحفظ على الخادم وتتزامن تلقائياً بين أجهزتك. التصدير والاستيراد نسخة احتياطية إضافية.</p>
       <div class="row" style="margin-top:10px">
         <button id="export" class="secondary" type="button">تصدير البيانات</button>
         <button id="import" class="secondary" type="button">استيراد البيانات</button>
@@ -144,106 +143,134 @@
     </section>
   </section>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+  const SUPABASE_URL = 'https://gotjvtepfmhzqvkynbgk.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_k3P8NykOa_xNKEqqHJ3JBw_Tjx0XEd_';
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const $ = id => document.getElementById(id);
-  const usersKey = 'proosync-users';
-  const sessionKey = 'proosync-session';
-  let users = JSON.parse(localStorage.getItem(usersKey) || '[]');
-  let currentUser = null;
-  let tasks = [];
+  let currentUser = null, currentProfile = null, tasks = [];
 
-  function showError(msg) {
-    const e = $('error');
-    e.textContent = msg;
-    e.style.display = msg ? 'block' : 'none';
-  }
-  function saveUsers() { localStorage.setItem(usersKey, JSON.stringify(users)); }
-
-  async function hash(text) {
-    const data = new TextEncoder().encode(text);
-    const buf = await crypto.subtle.digest('SHA-256', data);
-    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-
+  function showError(msg) { $('auth-error').textContent = msg; }
   function validatePassword(pw) {
     if (pw.length < 8) return 'كلمة السر قصيرة: لازم 8 أحرف على الأقل.';
     if (!/[A-Z]/.test(pw)) return 'كلمة السر ناقصها حرف كبير (A-Z).';
     if (!/[a-z]/.test(pw)) return 'كلمة السر ناقصها حرف صغير (a-z).';
-    if (!/[0-9]/.test(pw)) return 'كلمة السر ناقصها رقم واحد على الأقل.';
+    if (!/[0-9]/.test(pw)) return 'كلمة السر ناقصها رقم.';
     return '';
   }
 
-  function switchTab(register) {
-    $('tab-login').classList.toggle('active', !register);
-    $('tab-register').classList.toggle('active', register);
-    $('login-form').classList.toggle('hidden', register);
-    $('register-form').classList.toggle('hidden', !register);
+  // Tabs
+  $('tab-login').onclick = () => switchTab(true);
+  $('tab-signup').onclick = () => switchTab(false);
+  function switchTab(login) {
+    $('tab-login').classList.toggle('active', login);
+    $('tab-signup').classList.toggle('active', !login);
+    $('login-form').classList.toggle('hidden', !login);
+    $('signup-form').classList.toggle('hidden', login);
+    $('reset-form').classList.add('hidden');
     showError('');
   }
-  $('tab-login').onclick = () => switchTab(false);
-  $('tab-register').onclick = () => switchTab(true);
 
-  $('register-form').onsubmit = async e => {
-    e.preventDefault();
-    const email = $('reg-email').value.trim().toLowerCase();
-    const username = $('reg-username').value.trim();
-    const nickname = $('reg-nickname').value.trim();
-    const password = $('reg-password').value;
-    if (!email || !username || !nickname || !password) return showError('عبّ كل الخانات أولاً.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showError('البريد الإلكتروني غير صحيح.');
-    if (!/^[A-Za-z0-9_.-]+$/.test(username)) return showError('اسم الحساب لازم يكون إنجليزياً بدون مسافات.');
-    const pwError = validatePassword(password);
-    if (pwError) return showError(pwError);
-    if (users.some(u => u.email === email)) return showError('هذا البريد مسجل من قبل، سجل دخولك.');
-    if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) return showError('اسم الحساب هذا مأخوذ، اختر غيره.');
-    const salt = Math.random().toString(36).slice(2);
-    users.push({ email, username, nickname, salt, passwordHash: await hash(salt + password) });
-    saveUsers();
-    loginAs(users[users.length - 1]);
-  };
-
-  $('login-form').onsubmit = async e => {
-    e.preventDefault();
-    const id = $('login-id').value.trim();
-    const password = $('login-password').value;
-    if (!id || !password) return showError('عبّ خانة البريد أو اسم الحساب وكلمة السر.');
-    const user = users.find(u =>
-      u.email === id.toLowerCase() || u.username.toLowerCase() === id.toLowerCase());
-    if (!user) return showError('ما لقينا حساباً بهذا البريد أو اسم الحساب.');
-    if (await hash(user.salt + password) !== user.passwordHash)
-      return showError('كلمة السر غلط، تأكد منها وحاول مرة ثانية.');
-    loginAs(user);
-  };
-
-  function loginAs(user) {
+  async function enterApp(user) {
     currentUser = user;
-    localStorage.setItem(sessionKey, user.username);
+    let { data: profile } = await db.from('profiles').select('*').eq('id', user.id).single();
+    currentProfile = profile;
     $('auth').classList.add('hidden');
     $('app').classList.remove('hidden');
-    $('welcome').textContent = 'أهلاً ' + user.nickname;
-    $('profile-nickname').value = user.nickname;
-    tasks = JSON.parse(localStorage.getItem('proosync-tasks-' + user.username) || '[]');
-    render();
+    $('welcome').textContent = 'أهلاً ' + (profile ? profile.nickname : '');
+    $('profile-nickname').value = profile ? profile.nickname : '';
+    await loadTasks();
   }
-
-  $('logout').onclick = () => {
-    localStorage.removeItem(sessionKey);
-    currentUser = null;
+  function leaveApp() {
+    currentUser = null; currentProfile = null; tasks = [];
     $('app').classList.add('hidden');
     $('auth').classList.remove('hidden');
-    switchTab(false);
+    switchTab(true);
+  }
+
+  // Sign up
+  $('signup-form').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('signup-email').value.trim().toLowerCase();
+    const username = $('signup-username').value.trim();
+    const nickname = $('signup-nickname').value.trim();
+    const password = $('signup-password').value;
+    if (!email || !username || !nickname || !password) return showError('عبّ كل الخانات أولاً.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showError('البريد الإلكتروني غير صحيح.');
+    if (!/^[A-Za-z0-9_.-]+$/.test(username)) return showError('اسم الحساب لازم يكون أحرفاً إنجليزية وأرقاماً بدون مسافات.');
+    const pwError = validatePassword(password);
+    if (pwError) return showError(pwError);
+    const { data: existing } = await db.rpc('email_for_username', { p_username: username });
+    if (existing) return showError('اسم الحساب مستخدم من قبل، اختر غيره.');
+    const { data, error } = await db.auth.signUp({ email, password });
+    if (error) return showError(error.message.includes('already') ? 'البريد مسجل من قبل، سجل دخولك.' : 'تعذر إنشاء الحساب: ' + error.message);
+    if (!data.user) return showError('تعذر إنشاء الحساب، حاول مرة ثانية.');
+    const { error: pError } = await db.from('profiles').insert({ id: data.user.id, username, nickname, email });
+    if (pError) return showError('أُنشئ الحساب لكن تعذر حفظ الاسم: ' + pError.message);
+    await enterApp(data.user);
   };
 
-  function saveTasks() {
-    localStorage.setItem('proosync-tasks-' + currentUser.username, JSON.stringify(tasks));
+  // Log in with email or username
+  $('login-form').onsubmit = async e => {
+    e.preventDefault();
+    let identifier = $('login-identifier').value.trim();
+    const password = $('login-password').value;
+    if (!identifier || !password) return showError('عبّ كل الخانات أولاً.');
+    let email = identifier.toLowerCase();
+    if (!identifier.includes('@')) {
+      const { data } = await db.rpc('email_for_username', { p_username: identifier });
+      if (!data) return showError('ما لقينا حساباً بهذا الاسم، تأكد أو أنشئ حساباً جديداً.');
+      email = data;
+    }
+    const { data, error } = await db.auth.signInWithPassword({ email, password });
+    if (error) return showError('كلمة السر غلط أو الحساب غير موجود، تأكد وحاول مرة ثانية.');
+    await enterApp(data.user);
+  };
+
+  $('logout').onclick = async () => { await db.auth.signOut(); leaveApp(); };
+
+  // Forgot password: send reset email
+  $('forgot').onclick = () => {
+    $('login-form').classList.add('hidden');
+    $('reset-form').classList.remove('hidden');
+    showError('');
+  };
+  $('reset-back').onclick = () => switchTab(true);
+  $('reset-form').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('reset-email').value.trim().toLowerCase();
+    if (!email) return showError('اكتب بريد حسابك أولاً.');
+    const { error } = await db.auth.resetPasswordForEmail(email);
+    showError(error ? 'تعذر إرسال رسالة الاسترجاع: ' + error.message
+                     : 'أرسلنا رسالة استرجاع إلى بريدك، افتحها لتعيين كلمة سر جديدة.');
+  };
+
+  // Tasks (synced on the server)
+  async function loadTasks() {
+    const { data, error } = await db.from('tasks').select('*').order('created_at', { ascending: false });
+    tasks = error ? [] : data;
+    render();
   }
+  $('task-form').onsubmit = async e => {
+    e.preventDefault();
+    const text = $('input').value.trim();
+    if (!text) return;
+    const { error } = await db.from('tasks').insert({
+      user_id: currentUser.id, text, done: false,
+      due: $('due').value || null,
+      category: $('category').value, priority: $('priority').value
+    });
+    if (!error) { $('input').value = ''; await loadTasks(); }
+  };
+
   function render() {
     const list = $('list');
     list.innerHTML = '';
     const q = ($('search').value || '').trim();
     const filter = $('filter').value;
     const today = new Date().toISOString().slice(0, 10);
-    tasks.forEach((task, i) => {
+    tasks.forEach(task => {
       if (q && !task.text.includes(q)) return;
       if (filter === 'open' && task.done) return;
       if (filter === 'done' && !task.done) return;
@@ -264,11 +291,19 @@
       meta.textContent = parts.join(' · ');
       span.appendChild(meta);
       const toggle = document.createElement('button');
-      toggle.textContent = task.done ? 'رجّعها' : 'تم';
-      toggle.onclick = () => { task.done = !task.done; saveTasks(); render(); };
+      toggle.textContent = task.done ? 'رجّع' : 'تم';
+      toggle.className = 'secondary';
+      toggle.onclick = async () => {
+        await db.from('tasks').update({ done: !task.done }).eq('id', task.id);
+        await loadTasks();
+      };
       const del = document.createElement('button');
       del.textContent = 'حذف';
-      del.onclick = () => { tasks.splice(i, 1); saveTasks(); render(); };
+      del.className = 'secondary';
+      del.onclick = async () => {
+        await db.from('tasks').delete().eq('id', task.id);
+        await loadTasks();
+      };
       li.append(dot, span, toggle, del);
       list.appendChild(li);
     });
@@ -278,15 +313,8 @@
       : 'ما عندك مهام بعد، أضف أول مهمة.';
     $('bar-fill').style.width = tasks.length ? (done / tasks.length * 100) + '%' : '0';
   }
-  $('task-form').onsubmit = e => {
-    e.preventDefault();
-    const text = $('input').value.trim();
-    if (!text) return;
-    tasks.unshift({ text, done: false, due: $('due').value, category: $('category').value, priority: $('priority').value });
-    $('input').value = '';
-    saveTasks(); render();
-  };
-
+  $('search').oninput = render;
+  $('filter').onchange = render;
 
   // Theme
   function applyTheme(light) {
@@ -297,40 +325,14 @@
   $('theme').onclick = () => applyTheme(!document.body.classList.contains('light'));
   applyTheme(localStorage.getItem('proosync-theme') === 'light');
 
-  // Forgot password (local accounts)
-  $('forgot').onclick = () => {
-    $('login-form').classList.add('hidden');
-    $('reset-form').classList.remove('hidden');
-    showError('');
-  };
-  $('reset-back').onclick = () => {
-    $('reset-form').classList.add('hidden');
-    $('login-form').classList.remove('hidden');
-    showError('');
-  };
-  $('reset-form').onsubmit = async e => {
-    e.preventDefault();
-    const email = $('reset-email').value.trim().toLowerCase();
-    const password = $('reset-password').value;
-    const user = users.find(u => u.email === email);
-    if (!user) return showError('ما لقينا حساباً بهذا البريد في هذا الجهاز.');
-    const pwError = validatePassword(password);
-    if (pwError) return showError(pwError);
-    user.salt = Math.random().toString(36).slice(2);
-    user.passwordHash = await hash(user.salt + password);
-    saveUsers();
-    $('reset-form').classList.add('hidden');
-    $('login-form').classList.remove('hidden');
-    showError('تم تعيين كلمة السر الجديدة، سجل دخولك الحين.');
-  };
-
   // Profile
-  $('profile-form').onsubmit = e => {
+  $('profile-form').onsubmit = async e => {
     e.preventDefault();
     const nickname = $('profile-nickname').value.trim();
     if (!nickname) { $('profile-msg').textContent = 'اكتب اسماً مستعاراً أولاً.'; return; }
-    currentUser.nickname = nickname;
-    saveUsers();
+    const { error } = await db.from('profiles').update({ nickname }).eq('id', currentUser.id);
+    if (error) { $('profile-msg').textContent = 'تعذر الحفظ: ' + error.message; return; }
+    currentProfile.nickname = nickname;
     $('welcome').textContent = 'أهلاً ' + nickname;
     $('profile-msg').textContent = 'تم حفظ الاسم المستعار.';
   };
@@ -338,29 +340,21 @@
     e.preventDefault();
     const current = $('current-password').value;
     const next = $('new-password').value;
-    if (await hash(currentUser.salt + current) !== currentUser.passwordHash) {
-      $('profile-msg').textContent = 'كلمة السر الحالية غلط.';
-      return;
-    }
     const pwError = validatePassword(next);
     if (pwError) { $('profile-msg').textContent = pwError; return; }
-    currentUser.salt = Math.random().toString(36).slice(2);
-    currentUser.passwordHash = await hash(currentUser.salt + next);
-    saveUsers();
+    const { error: authError } = await db.auth.signInWithPassword({ email: currentProfile.email, password: current });
+    if (authError) { $('profile-msg').textContent = 'كلمة السر الحالية غلط.'; return; }
+    const { error } = await db.auth.updateUser({ password: next });
+    if (error) { $('profile-msg').textContent = 'تعذر التغيير: ' + error.message; return; }
     $('current-password').value = ''; $('new-password').value = '';
     $('profile-msg').textContent = 'تم تغيير كلمة السر.';
   };
 
-  // Export / import for syncing between devices
+  // Export / import backup of tasks
   $('export').onclick = () => {
-    const data = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k.startsWith('proosync-')) data[k] = localStorage.getItem(k);
-    }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    a.download = 'proosync-data.json';
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(tasks)], { type: 'application/json' }));
+    a.download = 'proosync-tasks.json';
     a.click();
   };
   $('import').onclick = () => $('import-file').click();
@@ -368,20 +362,21 @@
     const file = e.target.files[0];
     if (!file) return;
     try {
-      const data = JSON.parse(await file.text());
-      Object.entries(data).forEach(([k, v]) => {
-        if (k.startsWith('proosync-')) localStorage.setItem(k, v);
-      });
-      location.reload();
+      const items = JSON.parse(await file.text());
+      const rows = (Array.isArray(items) ? items : []).map(t => ({
+        user_id: currentUser.id, text: t.text, done: !!t.done,
+        due: t.due || null, category: t.category || 'أخرى', priority: t.priority || 'متوسطة'
+      })).filter(r => r.text);
+      if (rows.length) await db.from('tasks').insert(rows);
+      await loadTasks();
+      $('profile-msg').textContent = 'تم استيراد المهام.';
     } catch { $('profile-msg').textContent = 'ملف الاستيراد غير صحيح.'; }
   };
 
-  $('search').oninput = render;
-  $('filter').onchange = render;
-
-  const saved = localStorage.getItem(sessionKey);
-  const savedUser = users.find(u => u.username === saved);
-  if (savedUser) loginAs(savedUser);
+  // Restore session
+  db.auth.getSession().then(async ({ data }) => {
+    if (data.session) await enterApp(data.session.user);
+  });
 </script>
 </body>
 </html>
