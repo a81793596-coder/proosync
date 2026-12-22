@@ -163,6 +163,25 @@
     <input id="notes" placeholder="ملاحظات على المهمة (اختياري)" style="width:100%;margin-top:10px;box-sizing:border-box">
     <input id="subtasks" placeholder="مهام فرعية، افصل بينها بفاصلة (اختياري)" style="width:100%;margin-top:10px;box-sizing:border-box">
     <div class="row" style="margin-top:10px">
+      <input id="project" placeholder="المشروع (اختياري)">
+      <input id="estimate" type="number" min="1" placeholder="الوقت المتوقع بالدقائق">
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input id="location" placeholder="المكان (اختياري)">
+      <input id="contact" placeholder="شخص مرتبط بالمهمة (اختياري)">
+    </div>
+    <div class="row" style="margin-top:10px">
+      <select id="status">
+        <option>جديدة</option><option>جارية</option><option>معلقة</option>
+      </select>
+      <input id="start-date" type="date" title="تاريخ البدء">
+      <select id="remind-before">
+        <option value="">بدون تنبيه مسبق</option>
+        <option value="hour">نبهني قبلها بساعة</option>
+        <option value="day">نبهني قبلها بيوم</option>
+      </select>
+    </div>
+    <div class="row" style="margin-top:10px">
       <input id="shared-with" placeholder="شاركها مع اسم حساب (اختياري)">
       <input id="list-name" placeholder="اسم قائمة مشتركة (اختياري)">
     </div>
@@ -379,6 +398,13 @@
       repeat: $('repeat').value || null,
       tags: $('tags').value.trim() || null,
       shared_with: $('shared-with').value.trim().toLowerCase() || null,
+      project: $('project').value.trim() || null,
+      estimate: $('estimate').value ? parseInt($('estimate').value) : null,
+      location: $('location').value.trim() || null,
+      contact: $('contact').value.trim() || null,
+      status: $('status').value,
+      start_date: $('start-date').value || null,
+      remind_before: $('remind-before').value || null,
       list_name: $('list-name').value.trim() || null,
       attachment: pendingAttachment,
       due_time: $('due-time').value || null,
@@ -390,7 +416,7 @@
       : await db.from('tasks').insert({ user_id: currentUser.id, done: false, ...fields });
     if (!error) {
       editingId = null;
-      $('input').value = ''; $('notes').value = ''; $('subtasks').value = ''; $('repeat').value = ''; $('tags').value = ''; $('due-time').value = ''; $('shared-with').value = ''; $('list-name').value = ''; pendingAttachment = null; $('attach-btn').textContent = '📎 أرفق صورة بالمهمة';
+      $('input').value = ''; $('notes').value = ''; $('subtasks').value = ''; $('repeat').value = ''; $('tags').value = ''; $('due-time').value = ''; $('shared-with').value = ''; $('list-name').value = ''; $('project').value = ''; $('estimate').value = ''; $('location').value = ''; $('contact').value = ''; $('start-date').value = ''; pendingAttachment = null; $('attach-btn').textContent = '📎 أرفق صورة بالمهمة';
       document.querySelector('#task-form button').textContent = 'أضف';
       await loadTasks();
     }
@@ -409,7 +435,7 @@
     const q = ($('search').value || '').trim();
     const filter = $('filter').value;
     const today = new Date().toISOString().slice(0, 10);
-    const sorted = [...tasks];
+    const sorted = [...tasks].sort((a,b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.starred ? 1 : 0) - (a.starred ? 1 : 0));
     if ($('sort').value === 'due') sorted.sort((a,b) => (a.due || '9999') < (b.due || '9999') ? -1 : 1);
     if ($('sort').value === 'priority') {
       const rank = { 'عالية': 0, 'متوسطة': 1, 'منخفضة': 2 };
@@ -440,6 +466,13 @@
       if (task.shared_with) parts.push('مشاركة مع ' + task.shared_with);
       if (task.list_name) parts.push('قائمة: ' + task.list_name);
       if (task.user_id !== currentUser.id) parts.push('مشاركة معك');
+      if (task.project) parts.push('📁 ' + task.project);
+      if (task.estimate) parts.push('⏳ ' + task.estimate + ' دقيقة');
+      if (task.location) parts.push('📍 ' + task.location);
+      if (task.contact) parts.push('👤 ' + task.contact);
+      if (task.status && task.status !== 'جديدة') parts.push(task.status);
+      if (task.starred) parts.push('⭐ عاجلة');
+      if (task.pinned) parts.push('📌 مثبتة');
       if (task.due) parts.push(task.due < today && !task.done ? 'فات موعدها: ' + task.due
         : task.due === today ? 'موعدها اليوم' : 'موعدها: ' + task.due);
       if (task.repeat) parts.push(task.repeat === 'daily' ? 'تتكرر يومياً' : task.repeat === 'weekly' ? 'تتكرر أسبوعياً' : 'تتكرر شهرياً');
@@ -491,6 +524,31 @@
         }
         await loadTasks();
       };
+      const pin = document.createElement('button');
+      pin.textContent = task.pinned ? '📌' : 'ثبّت';
+      pin.className = 'secondary';
+      pin.onclick = async () => { await db.from('tasks').update({ pinned: !task.pinned }).eq('id', task.id); await loadTasks(); };
+      const star = document.createElement('button');
+      star.textContent = task.starred ? '⭐' : 'نجمة';
+      star.className = 'secondary';
+      star.onclick = async () => { await db.from('tasks').update({ starred: !task.starred }).eq('id', task.id); await loadTasks(); };
+      const snooze = document.createElement('button');
+      snooze.textContent = 'أجّل لبكره';
+      snooze.className = 'secondary';
+      snooze.onclick = async () => {
+        const d = new Date(); d.setDate(d.getDate() + 1);
+        const due = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        await db.from('tasks').update({ due }).eq('id', task.id);
+        await loadTasks();
+      };
+      const dup = document.createElement('button');
+      dup.textContent = 'انسخ';
+      dup.className = 'secondary';
+      dup.onclick = async () => {
+        const { id, created_at, deleted_at, completed_at, ...copy } = task;
+        await db.from('tasks').insert({ ...copy, user_id: currentUser.id, done: false, archived: false });
+        await loadTasks();
+      };
       const edit = document.createElement('button');
       edit.textContent = 'عدّل';
       edit.className = 'secondary';
@@ -508,6 +566,13 @@
         $('shared-with').value = task.shared_with || '';
         $('list-name').value = task.list_name || '';
         pendingAttachment = task.attachment || null;
+        $('project').value = task.project || '';
+        $('estimate').value = task.estimate || '';
+        $('location').value = task.location || '';
+        $('contact').value = task.contact || '';
+        $('status').value = task.status || 'جديدة';
+        $('start-date').value = task.start_date || '';
+        $('remind-before').value = task.remind_before || '';
         document.querySelector('#task-form button').textContent = 'احفظ التعديل';
         $('input').focus();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -539,9 +604,9 @@
           await db.from('tasks').update({ archived: true }).eq('id', task.id);
           await loadTasks();
         };
-        li.append(dot, span, toggle, edit, arch, del);
+        li.append(dot, span, toggle, pin, star, snooze, dup, edit, arch, del);
       } else {
-        li.append(dot, span, toggle, edit, del);
+        li.append(dot, span, toggle, pin, star, snooze, dup, edit, del);
       }
       list.appendChild(li);
     });
