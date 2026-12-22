@@ -117,6 +117,15 @@
     0%, 100% { transform:translateY(0); background:#9ca3af; }
     50% { transform:translateY(-8px); background:#ffffff; }
   }
+
+  #attach-sheet { position:fixed; inset:0; z-index:1200; background:rgba(2,6,23,.55); display:flex; align-items:flex-end; justify-content:center; }
+  #attach-sheet.hidden { display:none; }
+  #attach-card { width:min(520px,94vw); margin-bottom:14px; background:linear-gradient(160deg,#134e4a,#0f172a); border:1px solid #2dd4bf55; border-radius:26px; padding:10px; animation:sheetUp .35s cubic-bezier(.2,.9,.3,1.15); box-shadow:0 24px 60px rgba(0,0,0,.5); }
+  @keyframes sheetUp { from{transform:translateY(60px); opacity:0} to{transform:none; opacity:1} }
+  #attach-card button { width:100%; display:flex; justify-content:space-between; align-items:center; background:transparent; color:#ecfdf5; font-size:17px; padding:16px 14px; border-radius:16px; }
+  #attach-card button:hover { background:rgba(45,212,191,.14); }
+  #attach-card button + button { border-top:1px solid rgba(148,163,184,.18); }
+  #attach-card .attach-cancel { justify-content:center; color:#fca5a5; font-weight:bold; }
   @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
   body.light #bottom-nav { background: rgba(255,255,255,.96); border-top-color: #cbd5e1; }
   #bottom-nav button { flex: 1; background: none; color: inherit; padding: 8px 2px; font-size: 13px; border-radius: 12px; }
@@ -383,6 +392,15 @@
     </section>
   </section>
 </main>
+
+  <div id="attach-sheet" class="hidden">
+    <div id="attach-card">
+      <button type="button" data-attach="camera"><span>صوّر بالكاميرا</span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <button type="button" data-attach="gallery"><span>اختر من الصور</span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 17l5-4 4 3 3-2 6 4"/></svg></button>
+      <button type="button" data-attach="file"><span>أرفق ملفاً</span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a1.8 1.8 0 0 1-2.5-2.5L14 9"/></svg></button>
+      <button type="button" data-attach="cancel" class="attach-cancel">إلغاء</button>
+    </div>
+  </div>
   <button id="settings-btn" class="secondary" type="button" title="الإعدادات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2"/></svg></button>
   <nav id="bottom-nav" class="hidden">
     <button data-page="home" class="active" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><br>الرئيسية</button>
@@ -401,6 +419,7 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
       </button>
       <input id="ai-file" type="file" accept="image/*" capture="environment" class="hidden">
+      <input id="ai-gallery" type="file" accept="image/*" class="hidden">
       <input id="ai-input" placeholder="اسأل أي سؤال..." autocomplete="off">
       <button type="submit">أرسل</button>
     </form>
@@ -1359,7 +1378,7 @@
       const { data, error } = await db.functions.invoke('ai-chat', { body: { messages: aiHistory.slice(-6), image: aiImage } });
       aiImage = null; $('ai-image-preview').classList.add('hidden');
       const answer = data?.answer || data?.error || ('تعذر الاتصال بذكاء الخادم: ' + (error?.message || 'خطأ غير معروف'));
-      thinking.textContent = answer;
+      thinking.textContent = answer.replace(/\*\*/g, '').replace(/^#+\s*/gm, '');
       aiHistory.push({ role: 'assistant', content: answer });
       return;
     }
@@ -1389,7 +1408,7 @@
         const j = await r.json();
         answer = j.choices?.[0]?.message?.content || ('تعذر الجواب: ' + (j.error?.message || 'خطأ غير معروف'));
       }
-      thinking.textContent = answer;
+      thinking.textContent = answer.replace(/\*\*/g, '').replace(/^#+\s*/gm, '');
       aiHistory.push({ role: 'assistant', content: answer });
     } catch (err) {
       thinking.textContent = 'تعذر الاتصال بخدمة الذكاء: ' + err.message;
@@ -1672,7 +1691,22 @@
 
   // Attach or take a photo for the AI
   let aiImage = null;
-  $('ai-attach').onclick = () => $('ai-file').click();
+  $('ai-attach').onclick = () => $('attach-sheet').classList.remove('hidden');
+  $('attach-sheet').addEventListener('click', e => {
+    const choice = e.target.closest('[data-attach]')?.dataset.attach;
+    if (!choice && e.target.id !== 'attach-sheet') return;
+    $('attach-sheet').classList.add('hidden');
+    if (choice === 'camera') $('ai-file').click();
+    else if (choice === 'gallery' || choice === 'file') $('ai-gallery').click();
+  });
+  $('ai-gallery').onchange = () => {
+    if ($('ai-gallery').files[0]) {
+      const dt = new DataTransfer();
+      dt.items.add($('ai-gallery').files[0]);
+      $('ai-file').files = dt.files;
+      $('ai-file').dispatchEvent(new Event('change'));
+    }
+  };
   $('ai-file').onchange = () => {
     const file = $('ai-file').files[0];
     if (!file) return;
