@@ -1752,6 +1752,64 @@
     if (text) location.href = 'mailto:prosync.support@gmail.com?subject=' + encodeURIComponent('مشكلة في ProSync') + '&body=' + encodeURIComponent(text);
   };
 
+
+  // Extra features batch
+  const extra = document.createElement('section');
+  extra.className='card'; extra.id='extra-features';
+  extra.innerHTML='<h2>ميزات جديدة</h2><div class="row" style="flex-wrap:wrap">'
+    +'<button id="welcome-btn" class="secondary" type="button">صفحة الترحيب</button>'
+    +'<button id="focus-full" class="secondary" type="button">وضع التركيز الكامل</button>'
+    +'<button id="share-task" class="secondary" type="button">شارك مهمة برابط</button>'
+    +'<button id="sound-toggle" class="secondary" type="button">صوت الإنجاز</button>'
+    +'<button id="bg-cycle" class="secondary" type="button">غيّر الخلفية</button>'
+    +'<button id="day-summary" class="secondary" type="button">ملخص نهاية اليوم</button>'
+    +'<button id="voice-search" class="secondary" type="button">بحث صوتي</button>'
+    +'</div><p class="hint" id="extra-out"></p>';
+  document.querySelector('h1').after(extra);
+  const out=t=>{document.getElementById('extra-out').textContent=t};
+  document.getElementById('welcome-btn').onclick=()=>{
+    const w=document.createElement('div');
+    w.style.cssText='position:fixed;inset:0;background:rgba(5,10,20,.92);z-index:99;display:flex;align-items:center;justify-content:center;padding:20px';
+    w.innerHTML='<div class="card" style="max-width:420px;text-align:center"><h2>أهلاً بك في ProSync</h2><p class="hint">مهامك كلها بمكان واحد، وفيه ذكاء اصطناعي يجاوبك ويفهم صورك، ويشتغل على كل أجهزتك.</p><button type="button" style="width:100%">ابدأ الآن</button></div>';
+    w.querySelector('button').onclick=()=>w.remove();
+    document.body.appendChild(w);
+  };
+  let focusOn=false;
+  document.getElementById('focus-full').onclick=e=>{
+    focusOn=!focusOn;
+    document.querySelectorAll('#app section').forEach(s=>{ if(s.id!=='extra-features') s.style.display=focusOn?'none':''; });
+    e.target.textContent=focusOn?'اخرج من التركيز':'وضع التركيز الكامل';
+    out(focusOn?'وضع التركيز شغال: ركّز على مهمة وحدة وخلصها.':'رجعنا للوضع العادي.');
+  };
+  document.getElementById('share-task').onclick=async()=>{
+    const text='جرّب تطبيق ProSync لتنظيم المهام: '+location.href;
+    if(navigator.share){ try{await navigator.share({title:'ProSync',text,url:location.href})}catch(e){} }
+    else { await navigator.clipboard.writeText(text); out('اننسخ رابط المشاركة.'); }
+  };
+  let soundOn=localStorage.getItem('proosync-sound')!=='off';
+  const sndBtn=document.getElementById('sound-toggle');
+  sndBtn.textContent='صوت الإنجاز: '+(soundOn?'شغال':'طافي');
+  sndBtn.onclick=()=>{soundOn=!soundOn;localStorage.setItem('proosync-sound',soundOn?'on':'off');sndBtn.textContent='صوت الإنجاز: '+(soundOn?'شغال':'طافي'); if(soundOn) beep();};
+  function beep(){ try{const ctx=new (window.AudioContext||window.webkitAudioContext)();const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.15,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.35);o.start();o.stop(ctx.currentTime+.4);}catch(e){} }
+  document.addEventListener('click',e=>{ if(soundOn && e.target.textContent && e.target.textContent.trim()==='تم') setTimeout(beep,50); });
+  const bgs=['linear-gradient(135deg,#052e22,#0b1e3a)','linear-gradient(135deg,#2b1055,#7597de)','linear-gradient(135deg,#3a1c71,#d76d77)','linear-gradient(135deg,#0f2027,#2c5364)'];
+  let bgI=+(localStorage.getItem('proosync-bg')||0);
+  const applyBg=()=>{document.body.style.background=bgs[bgI%bgs.length];};
+  applyBg();
+  document.getElementById('bg-cycle').onclick=()=>{bgI++;localStorage.setItem('proosync-bg',bgI);applyBg();out('تغيّرت الخلفية.');};
+  document.getElementById('day-summary').onclick=()=>{
+    const done=document.querySelectorAll('li.done, .task.done').length;
+    out('ملخص يومك: أنجزت '+done+' مهمة ظاهرة الحين. كمّل بكره بنفس الحماس.');
+  };
+  document.getElementById('voice-search').onclick=()=>{
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){out('متصفحك ما يدعم البحث الصوتي.');return;}
+    const r=new SR(); r.lang='ar-SA';
+    r.onresult=e=>{const t=e.results[0][0].transcript; const s=document.getElementById('search'); if(s){s.value=t;s.dispatchEvent(new Event('input',{bubbles:true}));} out('بحثت عن: '+t);};
+    r.onerror=()=>out('ما سمعتك زين، جرّب مرة ثانية.');
+    r.start(); out('تكلم الحين...');
+  };
+
   // Restore session
   db.auth.getSession().then(async ({ data }) => {
     if (data.session) await enterApp(data.session.user);
