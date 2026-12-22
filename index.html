@@ -1732,6 +1732,29 @@
     $('ai-image-preview').classList.add('hidden');
   };
 
+
+  // Direct install button (Android/Chrome/Edge); iOS uses Share > Add to Home Screen
+  let installPrompt = null;
+  const installBtn = document.createElement('button');
+  installBtn.type = 'button';
+  installBtn.textContent = 'ثبّت التطبيق على جهازك';
+  installBtn.style.cssText = 'width:100%;margin-bottom:12px;font-size:17px;padding:14px';
+  installBtn.classList.add('hidden');
+  document.querySelector('h1').after(installBtn);
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    installPrompt = e;
+    installBtn.classList.remove('hidden');
+  });
+  installBtn.onclick = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installBtn.classList.add('hidden');
+  };
+  window.addEventListener('appinstalled', () => installBtn.classList.add('hidden'));
+
   // Restore session
   db.auth.getSession().then(async ({ data }) => {
     if (data.session) await enterApp(data.session.user);
