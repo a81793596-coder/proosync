@@ -1567,6 +1567,64 @@
     if (pages[i]) showPage(pages[i]);
   });
 
+
+  // Random easy/medium task suggestions, no repeats for a few days
+  const suggestionPool = [
+    ['اشرب كوب ماء', 'سهلة'], ['رتّب سريرك', 'سهلة'], ['امشِ عشر دقائق', 'سهلة'],
+    ['اقرأ خمس صفحات', 'سهلة'], ['رتّب مكتبك', 'سهلة'], ['اكتب ثلاثة أشياء تشكر عليها', 'سهلة'],
+    ['نظّف جوالك من الصور الزايدة', 'سهلة'], ['اتصل بشخص تحبه', 'سهلة'],
+    ['راجع درساً واحداً', 'متوسطة'], ['تدرّب عشرين دقيقة', 'متوسطة'],
+    ['اكتب ملخصاً لشيء تعلمته', 'متوسطة'], ['رتّب دولابك', 'متوسطة'],
+    ['تعلّم عشر كلمات إنجليزية', 'متوسطة'], ['حضّر أغراض بكره', 'متوسطة'],
+    ['نظّف غرفتك كاملة', 'متوسطة'], ['راجع مهام الأسبوع ورتّبها', 'متوسطة'],
+    ['ارسم شيئاً تحبه', 'سهلة'], ['اسقِ النباتات', 'سهلة'],
+    ['اكتب خطة يومك بكره', 'سهلة'], ['تدرّب على مهارة تحبها نصف ساعة', 'متوسطة']
+  ];
+  const suggestBox = document.createElement('section');
+  suggestBox.className = 'card';
+  suggestBox.innerHTML = '<h2>اقتراحات مهام لك</h2><div id="suggest-list"></div>'
+    + '<button id="suggest-refresh" class="secondary" type="button" style="margin-top:10px">اقتراحات ثانية</button>';
+  $('gamify').after(suggestBox);
+  function recentSuggestions() {
+    try { return JSON.parse(localStorage.getItem('proosync-suggested') || '[]'); } catch { return []; }
+  }
+  function renderSuggestions() {
+    const now = Date.now();
+    const recent = recentSuggestions().filter(s => now - s.at < 3 * 24 * 60 * 60 * 1000);
+    let pool = suggestionPool.filter(([text]) => !recent.some(s => s.text === text)
+      && !tasks.some(t => t.text === text && !t.done && !t.deleted_at));
+    if (pool.length < 3) pool = suggestionPool.slice();
+    const picks = pool.sort(() => Math.random() - 0.5).slice(0, 3);
+    const saved = recent.concat(picks.map(([text]) => ({ text, at: now })));
+    localStorage.setItem('proosync-suggested', JSON.stringify(saved));
+    $('suggest-list').innerHTML = '';
+    picks.forEach(([text, level]) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.style.marginTop = '8px';
+      const label = document.createElement('span');
+      label.textContent = text + ' (' + level + ')';
+      label.style.flex = '1';
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.textContent = 'أضفها';
+      add.onclick = async () => {
+        await db.from('tasks').insert({
+          user_id: currentUser.id, text, due: localDate(0),
+          category: 'شخصي', priority: level === 'سهلة' ? 'منخفضة' : 'متوسطة'
+        });
+        add.textContent = 'انضافت';
+        add.disabled = true;
+        loadTasks();
+      };
+      row.append(label, add);
+      $('suggest-list').append(row);
+    });
+  }
+  $('suggest-refresh').onclick = renderSuggestions;
+  const origEnter2 = enterApp;
+  enterApp = async user => { await origEnter2(user); renderSuggestions(); };
+
   // Restore session
   db.auth.getSession().then(async ({ data }) => {
     if (data.session) await enterApp(data.session.user);
