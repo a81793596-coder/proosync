@@ -1794,9 +1794,9 @@
   document.addEventListener('click',e=>{ if(soundOn && e.target.textContent && e.target.textContent.trim()==='تم') setTimeout(beep,50); });
   const bgs=['linear-gradient(135deg,#052e22,#0b1e3a)','linear-gradient(135deg,#2b1055,#7597de)','linear-gradient(135deg,#3a1c71,#d76d77)','linear-gradient(135deg,#0f2027,#2c5364)'];
   let bgI=+(localStorage.getItem('proosync-bg')||0);
-  const applyBg=()=>{document.body.style.background=bgs[bgI%bgs.length];};
-  applyBg();
-  document.getElementById('bg-cycle').onclick=()=>{bgI++;localStorage.setItem('proosync-bg',bgI);applyBg();out('تغيّرت الخلفية.');};
+  const applyBg2=()=>{document.body.style.background=bgs[bgI%bgs.length];};
+  applyBg2();
+  document.getElementById('bg-cycle').onclick=()=>{bgI++;localStorage.setItem('proosync-bg',bgI);applyBg2();out('تغيّرت الخلفية.');};
   document.getElementById('day-summary').onclick=()=>{
     const done=document.querySelectorAll('li.done, .task.done').length;
     out('ملخص يومك: أنجزت '+done+' مهمة ظاهرة الحين. كمّل بكره بنفس الحماس.');
