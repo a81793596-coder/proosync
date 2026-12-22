@@ -74,8 +74,8 @@
 
   /* Legendary animations + shapes */
   body::before, body::after { content:''; position:fixed; border-radius:50%; filter:blur(70px); opacity:.35; z-index:-1; pointer-events:none; }
-  body::before { width:340px; height:340px; background:#22c55e; top:-120px; right:-100px; animation:blob 14s ease-in-out infinite alternate; }
-  body::after { width:300px; height:300px; background:#0ea5e9; bottom:-120px; left:-100px; animation:blob 18s ease-in-out infinite alternate-reverse; }
+  body::before { width:340px; height:340px; background:var(--blob-a,#22c55e); top:-120px; right:-100px; animation:blob 14s ease-in-out infinite alternate; }
+  body::after { width:300px; height:300px; background:var(--blob-b,#0ea5e9); bottom:-120px; left:-100px; animation:blob 18s ease-in-out infinite alternate-reverse; }
   @keyframes blob { from{transform:translate(0,0) scale(1)} to{transform:translate(-60px,50px) scale(1.25)} }
   @keyframes fadeUp { from{opacity:0; transform:translateY(26px) scale(.98)} to{opacity:1; transform:none} }
   @keyframes popIn { 0%{opacity:0; transform:scale(.85)} 60%{transform:scale(1.04)} 100%{opacity:1; transform:scale(1)} }
@@ -105,6 +105,8 @@
   @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
   body.light #bottom-nav { background: rgba(255,255,255,.96); border-top-color: #cbd5e1; }
   #bottom-nav button { flex: 1; background: none; color: inherit; padding: 8px 2px; font-size: 13px; border-radius: 12px; }
+  #bottom-nav button { position:relative; }
+  #bottom-nav .badge { position:absolute; top:2px; inset-inline-end:18%; background:#ef4444; color:#fff; border-radius:999px; font-size:11px; padding:1px 7px; font-weight:bold; animation:popIn .4s both; }
   #bottom-nav button.active { background: #22c55e; color: #052e16; font-weight: bold; }
   #settings-btn { position: fixed; top: 14px; left: 14px; z-index: 1000; border-radius: 50%; width: 46px; height: 46px; font-size: 20px; padding: 0; }
   body { padding-bottom: 90px; }
@@ -1493,6 +1495,86 @@
     $('bottom-nav').classList.toggle('nav-hidden');
     $('ai-fab').classList.toggle('nav-hidden');
   };
+
+
+  // More features batch
+  const featRow = document.createElement('div');
+  featRow.className = 'row';
+  featRow.style.marginBottom = '12px';
+  featRow.innerHTML = '<button id="done-today" class="secondary" type="button">أنجز مهام اليوم كلها</button>'
+    + '<button id="copy-today" class="secondary" type="button">انسخ قائمة اليوم</button>'
+    + '<button id="read-today" class="secondary" type="button">اقرأ مهامي بصوت</button>'
+    + '<button id="bg-style" class="secondary" type="button">غيّر أشكال الخلفية</button>';
+  extraRow.after(featRow);
+  $('done-today').onclick = async () => {
+    const today = localDate(0);
+    const mine = tasks.filter(t => t.user_id === currentUser.id && !t.done && !t.deleted_at && t.due === today);
+    if (!mine.length) { alert('ما عندك مهام باقية اليوم.'); return; }
+    if (!confirm('تنجز ' + mine.length + ' مهمة اليوم كلها؟')) return;
+    for (const t of mine) await db.from('tasks').update({ done: true, completed_at: new Date().toISOString() }).eq('id', t.id);
+    celebrate();
+    loadTasks();
+  };
+  $('copy-today').onclick = async () => {
+    const today = localDate(0);
+    const list = tasks.filter(t => !t.deleted_at && t.due === today)
+      .map(t => (t.done ? '[تم] ' : '[ ] ') + t.text).join('\n');
+    await navigator.clipboard.writeText('مهامي اليوم:\n' + (list || 'لا مهام اليوم'));
+    alert('اننسخت قائمة اليوم.');
+  };
+  $('read-today').onclick = () => {
+    const today = localDate(0);
+    const list = tasks.filter(t => !t.done && !t.deleted_at && t.due === today).map(t => t.text);
+    const text = list.length ? 'مهامك اليوم: ' + list.join('، ') : 'ما عندك مهام اليوم، استمتع بيومك';
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ar-SA';
+    speechSynthesis.speak(u);
+  };
+  const bgStyles = [
+    ['#22c55e', '#0ea5e9'], ['#a855f7', '#ec4899'], ['#f97316', '#eab308'], ['#06b6d4', '#22c55e']
+  ];
+  let bgIndex = Number(localStorage.getItem('proosync-bg') || 0);
+  function applyBg() {
+    const [a, b] = bgStyles[bgIndex % bgStyles.length];
+    document.body.style.setProperty('--blob-a', a);
+    document.body.style.setProperty('--blob-b', b);
+    localStorage.setItem('proosync-bg', bgIndex);
+  }
+  $('bg-style').onclick = () => { bgIndex++; applyBg(); };
+  applyBg();
+  // Badge: today's remaining count on tasks tab
+  function updateBadge() {
+    const today = localDate(0);
+    const n = tasks.filter(t => !t.done && !t.deleted_at && t.due === today).length;
+    const btn = document.querySelector('#bottom-nav [data-page="tasks"]');
+    if (btn) btn.innerHTML = btn.innerHTML.replace(/<span class="badge">.*?<\/span>/, '')
+      + (n ? '<span class="badge">' + n + '</span>' : '');
+  }
+  const origRender2 = render;
+  render = () => { origRender2(); updateBadge(); };
+  // Swipe task: right = done, left = delete. Vibrate on done.
+  let touchX = null, touchLi = null;
+  document.addEventListener('touchstart', e => {
+    touchLi = e.target.closest('#list li');
+    touchX = touchLi ? e.touches[0].clientX : null;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!touchLi || touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 90) {
+      const btns = touchLi.querySelectorAll('button');
+      if (dx > 0) { navigator.vibrate?.(60); btns[0]?.click(); }
+      else btns[btns.length - 1]?.click();
+    }
+    touchLi = null; touchX = null;
+  }, { passive: true });
+  // Keyboard 1-5 switches pages
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, textarea, select')) return;
+    const pages = ['home', 'tasks', 'create', 'calendar', 'account'];
+    const i = Number(e.key) - 1;
+    if (pages[i]) showPage(pages[i]);
+  });
 
   // Restore session
   db.auth.getSession().then(async ({ data }) => {
