@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
     }
     const prompt = "أنت ذكاء تطبيق ProoSync للمهام. جاوب بالعربية البسيطة عن أي سؤال، داخل التطبيق أو خارجه.\n\n"
       + (messages || []).slice(-10).map((m: any) => (m.role === "user" ? "المستخدم: " : "الذكاء: ") + m.content).join("\n");
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent", {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
