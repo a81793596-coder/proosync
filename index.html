@@ -1287,8 +1287,11 @@
     if (local) { aiAdd(local, 'bot'); aiHistory.push({ role: 'assistant', content: local }); return; }
     const key = localStorage.getItem('proosync-ai-key');
     if (!key) {
-      const msg = 'أقدر أجاوب الحين عن مهامك والتطبيق. للأسئلة العامة برا التطبيق أحتاج مفتاح ذكاء اصطناعي ينحفظ في جهازك. اكتب: مفتاح: ثم مفتاحك، أو اسأل Muse يجهّزه لك في الخادم.';
-      aiAdd(msg, 'bot');
+      const thinking = aiAdd('أفكر...', 'bot');
+      const { data, error } = await db.functions.invoke('ai-chat', { body: { messages: aiHistory.slice(-10) } });
+      const answer = data?.answer || data?.error || ('تعذر الاتصال بذكاء الخادم: ' + (error?.message || 'خطأ غير معروف'));
+      thinking.textContent = answer;
+      aiHistory.push({ role: 'assistant', content: answer });
       return;
     }
     const thinking = aiAdd('أفكر...', 'bot');
