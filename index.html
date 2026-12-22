@@ -70,6 +70,14 @@
   .week div { background: rgba(148,163,184,.12); border-radius: 10px; padding: 8px 4px; font-size: 12px; min-height: 70px; }
   .week b { display: block; text-align: center; margin-bottom: 6px; }
   li[draggable="true"] { cursor: grab; }
+  body.compact li { padding: 6px 10px; font-size: 14px; }
+  body.compact .meta { display: none; }
+  .kanban { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 16px; }
+  .kanban > div { background: rgba(148,163,184,.12); border-radius: 12px; padding: 10px; min-height: 80px; }
+  .kanban b { display: block; margin-bottom: 8px; }
+  body.theme-purple h1 { background: linear-gradient(90deg,#a855f7,#ec4899); -webkit-background-clip: text; background-clip: text; }
+  body.theme-orange h1 { background: linear-gradient(90deg,#f97316,#eab308); -webkit-background-clip: text; background-clip: text; }
+  body.theme-pink h1 { background: linear-gradient(90deg,#ec4899,#f43f5e); -webkit-background-clip: text; background-clip: text; }
 </style>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
@@ -138,6 +146,29 @@
       <button id="templates-btn" class="secondary chip" type="button">قوالب جاهزة</button>
     </div>
     <div id="gamify" class="hint" style="margin-bottom:12px"></div>
+    <div id="weather" class="hint" style="margin-bottom:12px"></div>
+    <div class="row" style="margin-bottom:12px">
+      <button id="kanban-toggle" class="secondary chip" type="button">عرض كانبان</button>
+      <button id="compact-toggle" class="secondary chip" type="button">عرض مضغوط</button>
+      <button id="group-toggle" class="secondary chip" type="button">تجميع بالتصنيف</button>
+      <button id="export-csv" class="secondary chip" type="button">تصدير Excel</button>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <select id="theme-color">
+        <option value="">لون الموقع: الافتراضي</option>
+        <option value="purple">بنفسجي</option>
+        <option value="orange">برتقالي</option>
+        <option value="pink">وردي</option>
+      </select>
+      <select id="font-size">
+        <option value="">حجم الخط: العادي</option>
+        <option value="18px">كبير</option>
+        <option value="20px">أكبر</option>
+      </select>
+      <input id="daily-goal" type="number" min="1" placeholder="هدفك اليومي (مهام)">
+    </div>
+    <div id="kanban" class="hidden"></div>
+    <div id="more-stats" class="hint" style="margin-bottom:12px"></div>
     <div id="chart" style="margin-bottom:12px"></div>
     <section class="card" style="margin-top:0;margin-bottom:16px">
       <h2>مؤقت التركيز ⏱️</h2>
@@ -445,7 +476,15 @@
     $('stat-overdue').textContent = tasks.filter(t => !t.done && t.due && t.due < today).length;
     $('stat-done').textContent = tasks.filter(t => t.done).length;
     $('stat-total').textContent = tasks.length;
+    let lastGroup = null;
     sorted.forEach(task => {
+      if (groupOn && task.category !== lastGroup) {
+        lastGroup = task.category;
+        const head = document.createElement('li');
+        head.textContent = '📂 ' + (task.category || 'أخرى');
+        head.style.fontWeight = 'bold';
+        list.appendChild(head);
+      }
       if (q && !task.text.includes(q)) return;
       if (filter === 'open' && task.done) return;
       if (filter === 'done' && !task.done) return;
@@ -734,7 +773,14 @@
     const days = new Set(doneTasks.filter(t => t.completed_at).map(t => t.completed_at.slice(0, 10)));
     let streak = 0; const cursor = new Date();
     while (days.has(cursor.toISOString().slice(0, 10))) { streak++; cursor.setDate(cursor.getDate() - 1); }
-    $('gamify').textContent = `⭐ نقاطك ${points} · مستواك ${level} · سلسلة أيامك ${streak} 🔥` + (badges.length ? ' · ' + badges.join(' ') : '');
+    const goal = parseInt(localStorage.getItem('proosync-goal') || '0');
+    const doneToday = doneTasks.filter(t => t.completed_at && t.completed_at.slice(0,10) === new Date().toISOString().slice(0,10)).length;
+    $('gamify').textContent = `⭐ نقاطك ${points} · مستواك ${level} · سلسلة أيامك ${streak} 🔥`
+      + (goal ? ` · هدف اليوم ${doneToday}/${goal}` : '')
+      + (badges.length ? ' · ' + badges.join(' ') : '');
+    const byCat = {};
+    tasks.forEach(t => { byCat[t.category || 'أخرى'] = (byCat[t.category || 'أخرى'] || 0) + 1; });
+    $('more-stats').textContent = 'مهامك بالتصنيف: ' + Object.entries(byCat).map(([k,v]) => `${k} ${v}`).join(' · ');
     const bars = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date(); d.setDate(d.getDate() - i);
@@ -872,6 +918,53 @@
     img.src = dataUrl;
     img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover';
     $('avatar').appendChild(img);
+  }
+
+
+  // Batch 2: views, themes, goals, export, weather, shortcuts
+  $('compact-toggle').onclick = () => document.body.classList.toggle('compact');
+  let groupOn = false;
+  $('group-toggle').onclick = () => { groupOn = !groupOn; render(); };
+  $('kanban-toggle').onclick = () => {
+    const box = $('kanban');
+    box.classList.toggle('hidden');
+    if (box.classList.contains('hidden')) return;
+    const cols = { 'جديدة': [], 'جارية': [], 'معلقة': [] };
+    tasks.filter(t => !t.done).forEach(t => (cols[t.status] || cols['جديدة']).push(t));
+    box.innerHTML = '<div class="kanban">' + Object.entries(cols).map(([name, items]) =>
+      `<div><b>${name} (${items.length})</b>` + items.map(t => '• ' + t.text).join('<br>') + '</div>').join('') + '</div>';
+  };
+  $('theme-color').onchange = e => {
+    document.body.classList.remove('theme-purple', 'theme-orange', 'theme-pink');
+    if (e.target.value) document.body.classList.add('theme-' + e.target.value);
+    localStorage.setItem('proosync-color', e.target.value);
+  };
+  const savedColor = localStorage.getItem('proosync-color');
+  if (savedColor) { $('theme-color').value = savedColor; document.body.classList.add('theme-' + savedColor); }
+  $('font-size').onchange = e => { document.body.style.fontSize = e.target.value; };
+  $('daily-goal').value = localStorage.getItem('proosync-goal') || '';
+  $('daily-goal').onchange = e => { localStorage.setItem('proosync-goal', e.target.value); renderGamify(); };
+  $('export-csv').onclick = () => {
+    const rows = [['المهمة','الحالة','التصنيف','الأولوية','الموعد','منجزة']];
+    tasks.forEach(t => rows.push([t.text, t.status || '', t.category || '', t.priority || '', t.due || '', t.done ? 'نعم' : 'لا']));
+    const csv = '\ufeff' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'proosync-tasks.csv';
+    a.click();
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); $('search').focus(); }
+    if (e.key === 'n' && e.altKey) { e.preventDefault(); $('input').focus(); }
+  });
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(async pos => {
+      try {
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.coords.latitude}&longitude=${pos.coords.longitude}&current=temperature_2m`);
+        const j = await r.json();
+        $('weather').textContent = '🌤️ حرارة الجو عندك الحين: ' + Math.round(j.current.temperature_2m) + '°';
+      } catch {}
+    }, () => {});
   }
 
   // Trash (soft delete)
