@@ -71,6 +71,38 @@
   .week b { display: block; text-align: center; margin-bottom: 6px; }
   li[draggable="true"] { cursor: grab; }
   #bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 999; display: flex; background: rgba(15,23,42,.96); border-top: 1px solid #334155; padding: 8px 4px calc(8px + env(safe-area-inset-bottom)); }
+
+  /* Legendary animations + shapes */
+  body::before, body::after { content:''; position:fixed; border-radius:50%; filter:blur(70px); opacity:.35; z-index:-1; pointer-events:none; }
+  body::before { width:340px; height:340px; background:#22c55e; top:-120px; right:-100px; animation:blob 14s ease-in-out infinite alternate; }
+  body::after { width:300px; height:300px; background:#0ea5e9; bottom:-120px; left:-100px; animation:blob 18s ease-in-out infinite alternate-reverse; }
+  @keyframes blob { from{transform:translate(0,0) scale(1)} to{transform:translate(-60px,50px) scale(1.25)} }
+  @keyframes fadeUp { from{opacity:0; transform:translateY(26px) scale(.98)} to{opacity:1; transform:none} }
+  @keyframes popIn { 0%{opacity:0; transform:scale(.85)} 60%{transform:scale(1.04)} 100%{opacity:1; transform:scale(1)} }
+  @keyframes shimmer { from{background-position:0% 50%} to{background-position:200% 50%} }
+  @keyframes floaty { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+  @keyframes navIn { from{transform:translateY(110%)} to{transform:translateY(0)} }
+  @keyframes navOut { from{transform:translateY(0)} to{transform:translateY(110%)} }
+  h1 { background-size:200% auto; animation:shimmer 5s linear infinite; }
+  .card, .stat { animation:fadeUp .55s cubic-bezier(.2,.9,.3,1.2) both; transition:transform .25s, box-shadow .25s; content-visibility:auto; }
+  .card:hover, .stat:hover { transform:translateY(-4px); box-shadow:0 14px 34px rgba(0,0,0,.35); }
+  button { transition:transform .15s, filter .15s, background .2s; }
+  button:hover { filter:brightness(1.12); }
+  button:active { transform:scale(.94); }
+  #list li { animation:fadeUp .45s both; transition:transform .2s, opacity .2s; }
+  #list li:hover { transform:translateX(-4px); }
+  .reveal { opacity:0; transform:translateY(34px) scale(.97); }
+  .reveal.shown { opacity:1; transform:none; transition:opacity .6s, transform .6s cubic-bezier(.2,.9,.3,1.15); }
+  #bottom-nav { animation:navIn .5s cubic-bezier(.2,.9,.3,1.2); transition:transform .45s cubic-bezier(.2,.9,.3,1.1), opacity .35s; }
+  #bottom-nav.nav-hidden { transform:translateY(115%); opacity:0; pointer-events:none; }
+  #ai-fab { animation:floaty 3.2s ease-in-out infinite; transition:transform .45s, opacity .35s; }
+  #ai-fab.nav-hidden { transform:translateY(140px); opacity:0; pointer-events:none; }
+  #settings-btn { transition:transform .5s; }
+  #settings-btn:hover { transform:rotate(90deg); }
+  #ai-panel:not(.hidden) { animation:popIn .4s cubic-bezier(.2,.9,.3,1.25); }
+  .page-anim { animation:fadeUp .5s both; }
+  input:focus, select:focus, textarea:focus { outline:2px solid #22c55e; outline-offset:1px; transition:outline .2s; }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
   body.light #bottom-nav { background: rgba(255,255,255,.96); border-top-color: #cbd5e1; }
   #bottom-nav button { flex: 1; background: none; color: inherit; padding: 8px 2px; font-size: 13px; border-radius: 12px; }
   #bottom-nav button.active { background: #22c55e; color: #052e16; font-weight: bold; }
@@ -158,7 +190,7 @@
     <div class="row" style="margin-bottom:12px">
       <button id="lang-toggle" class="secondary chip" type="button">English</button>
       <button id="simple-toggle" class="secondary chip" type="button">الوضع البسيط</button>
-      <button id="voice-add" class="secondary chip" type="button">🎤 أضف بصوتك</button>
+      <button id="voice-add" class="secondary chip" type="button"> أضف بصوتك</button>
       <button id="templates-btn" class="secondary chip" type="button">قوالب جاهزة</button>
     </div>
     <div id="gamify" class="hint" style="margin-bottom:12px"></div>
@@ -189,17 +221,17 @@
       <input id="daily-goal" type="number" min="1" placeholder="هدفك اليومي (مهام)">
     </div>
     <div class="row" style="margin-bottom:12px">
-      <button id="smart-sort" class="secondary chip" type="button">🧠 ترتيب ذكي</button>
-      <button id="day-summary" class="secondary chip" type="button">🧠 ملخص يومي</button>
-      <button id="suggest" class="secondary chip" type="button">🧠 اقترح لي مهام</button>
-      <button id="weekly-plan" class="secondary chip" type="button">🧠 خطة أسبوعي</button>
+      <button id="smart-sort" class="secondary chip" type="button"> ترتيب ذكي</button>
+      <button id="day-summary" class="secondary chip" type="button"> ملخص يومي</button>
+      <button id="suggest" class="secondary chip" type="button"> اقترح لي مهام</button>
+      <button id="weekly-plan" class="secondary chip" type="button"> خطة أسبوعي</button>
     </div>
     <div id="smart-box" class="hint" style="margin-bottom:12px"></div>
     <div id="kanban" class="hidden"></div>
     <div id="more-stats" class="hint" style="margin-bottom:12px"></div>
     <div id="chart" style="margin-bottom:12px"></div>
     <section class="card" style="margin-top:0;margin-bottom:16px">
-      <h2>مؤقت التركيز ⏱️</h2>
+      <h2>مؤقت التركيز ⏱</h2>
       <div id="pomo-time" style="font-size:40px;font-weight:bold;text-align:center">25:00</div>
       <div class="row" style="margin-top:10px">
         <button id="pomo-start" type="button">ابدأ التركيز</button>
@@ -245,8 +277,8 @@
       <input id="list-name" placeholder="اسم قائمة مشتركة (اختياري)">
     </div>
     <div class="row" style="margin-top:10px">
-      <button id="attach-btn" class="secondary" type="button">📎 أرفق صورة بالمهمة</button>
-      <button id="report-btn" class="secondary" type="button">📧 تقريري الأسبوعي</button>
+      <button id="attach-btn" class="secondary" type="button"> أرفق صورة بالمهمة</button>
+      <button id="report-btn" class="secondary" type="button"> تقريري الأسبوعي</button>
     </div>
     <input id="attach-file" type="file" accept="image/*" class="hidden">
     <div class="row" style="margin-top:10px">
@@ -267,7 +299,7 @@
     </div>
     <div id="calendar" class="hidden"></div>
     <div id="week" class="hidden"></div>
-    <section id="archive" class="card hidden"><h2>الأرشيف 📦</h2><ul id="archive-list"></ul></section>
+    <section id="archive" class="card hidden"><h2>الأرشيف </h2><ul id="archive-list"></ul></section>
     <div class="row" style="margin-top:10px">
       <button id="due-today" class="secondary chip" type="button">موعدها اليوم</button>
       <button id="due-tomorrow" class="secondary chip" type="button">موعدها بكره</button>
@@ -292,7 +324,7 @@
     <button id="clear-done" class="secondary" type="button" style="margin-top:12px">احذف كل المنجز</button>
 
     <section class="card">
-      <h2>المحذوفات 🗑️</h2>
+      <h2>المحذوفات </h2>
       <p class="hint">المهام المحذوفة تبقى هنا، تقدر ترجعها أو تحذفها نهائياً.</p>
       <ul id="trash-list"></ul>
       <div id="trash-empty" class="hint">المحذوفات فارغة.</div>
@@ -334,17 +366,17 @@
     </section>
   </section>
 </main>
-  <button id="settings-btn" class="secondary" type="button" title="الإعدادات">⚙️</button>
+  <button id="settings-btn" class="secondary" type="button" title="الإعدادات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2"/></svg></button>
   <nav id="bottom-nav" class="hidden">
-    <button data-page="home" class="active" type="button">🏠<br>الرئيسية</button>
-    <button data-page="tasks" type="button">✅<br>المهام</button>
-    <button data-page="create" type="button">➕<br>إنشاء</button>
-    <button data-page="calendar" type="button">📅<br>التقويم</button>
-    <button data-page="account" type="button">👤<br>حسابي</button>
+    <button data-page="home" class="active" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><br>الرئيسية</button>
+    <button data-page="tasks" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><br>المهام</button>
+    <button data-page="create" type="button"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg><br>إنشاء</button>
+    <button data-page="calendar" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><br>التقويم</button>
+    <button data-page="account" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><br>حسابي</button>
   </nav>
-  <button id="ai-fab" type="button">🤖 اسأل الذكاء</button>
+  <button id="ai-fab" type="button"> اسأل الذكاء</button>
   <div id="ai-panel" class="hidden">
-    <div id="ai-head"><span>🤖 ذكاء ProoSync</span><button id="ai-close" class="secondary" type="button">إغلاق</button></div>
+    <div id="ai-head"><span> ذكاء ProoSync</span><button id="ai-close" class="secondary" type="button">إغلاق</button></div>
     <div id="ai-messages"></div>
     <form id="ai-form">
       <input id="ai-input" placeholder="اسأل أي سؤال..." autocomplete="off">
@@ -498,7 +530,7 @@
       : await db.from('tasks').insert({ user_id: currentUser.id, done: false, ...fields });
     if (!error) {
       editingId = null;
-      $('input').value = ''; $('notes').value = ''; $('subtasks').value = ''; $('repeat').value = ''; $('tags').value = ''; $('due-time').value = ''; $('shared-with').value = ''; $('list-name').value = ''; $('project').value = ''; $('estimate').value = ''; $('location').value = ''; $('contact').value = ''; $('start-date').value = ''; pendingAttachment = null; $('attach-btn').textContent = '📎 أرفق صورة بالمهمة';
+      $('input').value = ''; $('notes').value = ''; $('subtasks').value = ''; $('repeat').value = ''; $('tags').value = ''; $('due-time').value = ''; $('shared-with').value = ''; $('list-name').value = ''; $('project').value = ''; $('estimate').value = ''; $('location').value = ''; $('contact').value = ''; $('start-date').value = ''; pendingAttachment = null; $('attach-btn').textContent = ' أرفق صورة بالمهمة';
       document.querySelector('#task-form button').textContent = 'أضف';
       await loadTasks();
     }
@@ -532,7 +564,7 @@
       if (groupOn && task.category !== lastGroup) {
         lastGroup = task.category;
         const head = document.createElement('li');
-        head.textContent = '📂 ' + (task.category || 'أخرى');
+        head.textContent = ' ' + (task.category || 'أخرى');
         head.style.fontWeight = 'bold';
         list.appendChild(head);
       }
@@ -550,19 +582,19 @@
       span.textContent = task.text;
       const meta = document.createElement('small');
       meta.className = 'meta';
-      const catColors = { 'شغل': '🔵', 'بيت': '🟠', 'شخصي': '🟣', 'أخرى': '⚪' };
-      const parts = [(catColors[task.category] || '⚪') + ' ' + (task.category || 'أخرى'), 'أولوية ' + (task.priority || 'متوسطة')];
+      const catColors = { 'شغل': '', 'بيت': '', 'شخصي': '', 'أخرى': '' };
+      const parts = [(catColors[task.category] || '') + ' ' + (task.category || 'أخرى'), 'أولوية ' + (task.priority || 'متوسطة')];
       if (task.due_time) parts.push('الساعة ' + task.due_time.slice(0,5));
       if (task.shared_with) parts.push('مشاركة مع ' + task.shared_with);
       if (task.list_name) parts.push('قائمة: ' + task.list_name);
       if (task.user_id !== currentUser.id) parts.push('مشاركة معك');
-      if (task.project) parts.push('📁 ' + task.project);
+      if (task.project) parts.push(' ' + task.project);
       if (task.estimate) parts.push('⏳ ' + task.estimate + ' دقيقة');
-      if (task.location) parts.push('📍 ' + task.location);
-      if (task.contact) parts.push('👤 ' + task.contact);
+      if (task.location) parts.push(' ' + task.location);
+      if (task.contact) parts.push(' ' + task.contact);
       if (task.status && task.status !== 'جديدة') parts.push(task.status);
-      if (task.starred) parts.push('⭐ عاجلة');
-      if (task.pinned) parts.push('📌 مثبتة');
+      if (task.starred) parts.push(' عاجلة');
+      if (task.pinned) parts.push(' مثبتة');
       if (task.due) parts.push(task.due < today && !task.done ? 'فات موعدها: ' + task.due
         : task.due === today ? 'موعدها اليوم' : 'موعدها: ' + task.due);
       if (task.repeat) parts.push(task.repeat === 'daily' ? 'تتكرر يومياً' : task.repeat === 'weekly' ? 'تتكرر أسبوعياً' : 'تتكرر شهرياً');
@@ -616,11 +648,11 @@
         await loadTasks();
       };
       const pin = document.createElement('button');
-      pin.textContent = task.pinned ? '📌' : 'ثبّت';
+      pin.textContent = task.pinned ? '' : 'ثبّت';
       pin.className = 'secondary';
       pin.onclick = async () => { await db.from('tasks').update({ pinned: !task.pinned }).eq('id', task.id); await loadTasks(); };
       const star = document.createElement('button');
-      star.textContent = task.starred ? '⭐' : 'نجمة';
+      star.textContent = task.starred ? '' : 'نجمة';
       star.className = 'secondary';
       star.onclick = async () => { await db.from('tasks').update({ starred: !task.starred }).eq('id', task.id); await loadTasks(); };
       const snooze = document.createElement('button');
@@ -633,7 +665,7 @@
         await loadTasks();
       };
       const commentBtn = document.createElement('button');
-      commentBtn.textContent = '💬 ' + ((task.comments || []).length || '');
+      commentBtn.textContent = ' ' + ((task.comments || []).length || '');
       commentBtn.className = 'secondary';
       commentBtn.onclick = async () => {
         const existing = (task.comments || []).map(c => c.by + ': ' + c.text).join('\n');
@@ -644,7 +676,7 @@
         await loadTasks();
       };
       const assignBtn = document.createElement('button');
-      assignBtn.textContent = task.assignee ? '👤 ' + task.assignee : 'أسند';
+      assignBtn.textContent = task.assignee ? ' ' + task.assignee : 'أسند';
       assignBtn.className = 'secondary';
       assignBtn.onclick = async () => {
         const who = prompt('أسند المهمة لاسم حساب:');
@@ -653,7 +685,7 @@
         await loadTasks();
       };
       const voteBtn = document.createElement('button');
-      voteBtn.textContent = '👍 ' + (task.votes || 0);
+      voteBtn.textContent = ' ' + (task.votes || 0);
       voteBtn.className = 'secondary';
       voteBtn.onclick = async () => {
         await db.from('tasks').update({ votes: (task.votes || 0) + 1 }).eq('id', task.id);
@@ -820,7 +852,7 @@
         canvas.width = img.width * scale; canvas.height = img.height * scale;
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
         pendingAttachment = canvas.toDataURL('image/jpeg', 0.75);
-        $('attach-btn').textContent = '📎 أُرفقت الصورة ✓';
+        $('attach-btn').textContent = ' أُرفقت الصورة ✓';
       };
       img.src = reader.result;
     };
@@ -846,15 +878,15 @@
     const points = doneTasks.length * 10;
     const level = Math.floor(points / 100) + 1;
     const badges = [];
-    if (doneTasks.length >= 1) badges.push('🏅 أول إنجاز');
-    if (doneTasks.length >= 10) badges.push('🔥 عشرة إنجازات');
-    if (doneTasks.length >= 50) badges.push('🏆 خمسون إنجازاً');
+    if (doneTasks.length >= 1) badges.push(' أول إنجاز');
+    if (doneTasks.length >= 10) badges.push(' عشرة إنجازات');
+    if (doneTasks.length >= 50) badges.push(' خمسون إنجازاً');
     const days = new Set(doneTasks.filter(t => t.completed_at).map(t => t.completed_at.slice(0, 10)));
     let streak = 0; const cursor = new Date();
     while (days.has(cursor.toISOString().slice(0, 10))) { streak++; cursor.setDate(cursor.getDate() - 1); }
     const goal = parseInt(localStorage.getItem('proosync-goal') || '0');
     const doneToday = doneTasks.filter(t => t.completed_at && t.completed_at.slice(0,10) === new Date().toISOString().slice(0,10)).length;
-    $('gamify').textContent = `⭐ نقاطك ${points} · مستواك ${level} · سلسلة أيامك ${streak} 🔥`
+    $('gamify').textContent = ` نقاطك ${points} · مستواك ${level} · سلسلة أيامك ${streak} `
       + (goal ? ` · هدف اليوم ${doneToday}/${goal}` : '')
       + (badges.length ? ' · ' + badges.join(' ') : '');
     const byCat = {};
@@ -1041,7 +1073,7 @@
       try {
         const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.coords.latitude}&longitude=${pos.coords.longitude}&current=temperature_2m`);
         const j = await r.json();
-        $('weather').textContent = '🌤️ حرارة الجو عندك الحين: ' + Math.round(j.current.temperature_2m) + '°';
+        $('weather').textContent = ' حرارة الجو عندك الحين: ' + Math.round(j.current.temperature_2m) + '°';
       } catch {}
     }, () => {});
   }
@@ -1051,7 +1083,7 @@
   function confetti() {
     for (let i = 0; i < 30; i++) {
       const s = document.createElement('span');
-      s.textContent = ['🎉','⭐','✨','🟢','🔵'][i % 5];
+      s.textContent = ['','','','',''][i % 5];
       s.style.cssText = `position:fixed;top:-40px;left:${Math.random()*100}vw;font-size:${16+Math.random()*20}px;z-index:999;transition:all 1.6s ease-in;pointer-events:none`;
       document.body.appendChild(s);
       requestAnimationFrame(() => { s.style.top = '105vh'; s.style.transform = 'rotate(540deg)'; });
@@ -1119,7 +1151,7 @@
   $('smart-sort').onclick = () => {
     tasks.sort((a, b) => smartScore(b) - smartScore(a));
     render();
-    $('smart-box').textContent = '🧠 رتبت مهامك بالأهم: العاجل والفائت والنجمة أولاً.';
+    $('smart-box').textContent = ' رتبت مهامك بالأهم: العاجل والفائت والنجمة أولاً.';
   };
   $('day-summary').onclick = () => {
     const today = new Date().toISOString().slice(0, 10);
@@ -1127,21 +1159,21 @@
     const overdue = tasks.filter(t => !t.done && t.due && t.due < today);
     const doneToday = tasks.filter(t => t.done && t.completed_at && t.completed_at.slice(0,10) === today);
     const minutes = dueToday.reduce((s,t) => s + (t.estimate || 30), 0);
-    $('smart-box').innerHTML = `🧠 ملخص يومك: أنجزت ${doneToday.length}، باقي اليوم ${dueToday.length} مهمة تحتاج تقريباً ${minutes} دقيقة`
-      + (overdue.length ? `، وعندك ${overdue.length} فات موعدها انتبه لها` : '، وما عندك مهام فائتة 👏')
-      + (dueToday.length > 5 ? '<br>⚠️ يومك مزدحم، فكّر تأجل بعض المهام.' : '');
+    $('smart-box').innerHTML = ` ملخص يومك: أنجزت ${doneToday.length}، باقي اليوم ${dueToday.length} مهمة تحتاج تقريباً ${minutes} دقيقة`
+      + (overdue.length ? `، وعندك ${overdue.length} فات موعدها انتبه لها` : '، وما عندك مهام فائتة ')
+      + (dueToday.length > 5 ? '<br> يومك مزدحم، فكّر تأجل بعض المهام.' : '');
   };
   $('suggest').onclick = async () => {
     const ideas = ['مراجعة أهداف الأسبوع', 'ترتيب المكتب', 'الاتصال بشخص من زمان ما كلمته', 'مشي 20 دقيقة', 'قراءة 10 صفحات'];
     const pick = ideas[Math.floor(Math.random() * ideas.length)];
-    if (confirm('🧠 اقتراحي لك: ' + pick + '\nأضيفها لمهامك؟')) {
+    if (confirm(' اقتراحي لك: ' + pick + '\nأضيفها لمهامك؟')) {
       await db.from('tasks').insert({ user_id: currentUser.id, text: pick, done: false, category: 'شخصي', priority: 'متوسطة' });
       await loadTasks();
     }
   };
   $('weekly-plan').onclick = () => {
     const names = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-    let html = '🧠 خطة أسبوعك:<br>';
+    let html = ' خطة أسبوعك:<br>';
     for (let i = 0; i < 7; i++) {
       const d = new Date(); d.setDate(d.getDate() + i);
       const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -1156,9 +1188,9 @@
     const text = $('input').value.trim();
     if (!text) return;
     if (tasks.some(t => t.text === text && !t.done))
-      $('smart-box').textContent = '⚠️ عندك مهمة بنفس الاسم أصلاً، تأكد إنها مو مكررة.';
+      $('smart-box').textContent = ' عندك مهمة بنفس الاسم أصلاً، تأكد إنها مو مكررة.';
     if (text.length > 60 && !$('subtasks').value)
-      $('smart-box').textContent = '🧠 هذي مهمة كبيرة، فكّر تقسمها لمهام فرعية صغيرة.';
+      $('smart-box').textContent = ' هذي مهمة كبيرة، فكّر تقسمها لمهام فرعية صغيرة.';
     if (!$('estimate').value)
       $('estimate').placeholder = 'الوقت المتوقع بالدقائق (أقترح ' + (text.length > 40 ? 60 : 30) + ')';
   });
@@ -1254,7 +1286,7 @@
   $('ai-fab').onclick = () => {
     $('ai-panel').classList.toggle('hidden');
     if (!$('ai-messages').children.length)
-      aiAdd('أهلاً! أنا ذكاء ProoSync 🤖 اسألني عن مهامك أو عن التطبيق أو أي سؤال ثانٍ. جرّب: وش مهامي اليوم؟ أو كيف أشارك مهمة؟', 'bot');
+      aiAdd('أهلاً! أنا ذكاء ProoSync  اسألني عن مهامك أو عن التطبيق أو أي سؤال ثانٍ. جرّب: وش مهامي اليوم؟ أو كيف أشارك مهمة؟', 'bot');
     $('ai-input').focus();
   };
   $('ai-close').onclick = () => $('ai-panel').classList.add('hidden');
@@ -1265,14 +1297,14 @@
     const dueToday = open.filter(t => t.due === today);
     const overdue = open.filter(t => t.due && t.due < today);
     if (/مهامي اليوم|وش عندي اليوم|مهام اليوم/.test(q))
-      return dueToday.length ? 'مهامك اليوم:\n' + dueToday.map(t => '• ' + t.text).join('\n') : 'ما عندك مهام موعدها اليوم 👏';
+      return dueToday.length ? 'مهامك اليوم:\n' + dueToday.map(t => '• ' + t.text).join('\n') : 'ما عندك مهام موعدها اليوم ';
     if (/فات|متأخر/.test(q))
       return overdue.length ? 'المهام الفائتة:\n' + overdue.map(t => '• ' + t.text + ' (' + t.due + ')').join('\n') : 'ما عندك مهام فائتة، ممتاز!';
     if (/كم مهمة|عدد مهامي/.test(q))
       return `عندك ${tasks.length} مهمة، أنجزت ${tasks.filter(t => t.done).length} وباقي ${open.length}.`;
     if (/أهم مهمة|ابدأ ب|أبدأ/.test(q)) {
       const top = [...open].sort((a,b) => smartScore(b) - smartScore(a))[0];
-      return top ? 'ابدأ بـ: ' + top.text + '، هي الأهم الحين.' : 'ما عندك مهام باقية، خلصت كل شي 🎉';
+      return top ? 'ابدأ بـ: ' + top.text + '، هي الأهم الحين.' : 'ما عندك مهام باقية، خلصت كل شي ';
     }
     if (/شارك|مشاركة/.test(q))
       return 'لمشاركة مهمة: اكتب اسم حساب الشخص في خانة «شاركها مع اسم حساب» قبل إضافة المهمة، أو عدّل مهمة موجودة وعبّ الخانة واحفظ. بتظهر عنده مع عبارة «مشاركة معك».';
@@ -1285,8 +1317,8 @@
     if (/نقاط|مستوى/.test(q))
       return $('gamify').textContent;
     if (/سلام|هلا|مرحبا/.test(q))
-      return 'هلا والله 👋 كيف أقدر أساعدك اليوم؟';
-    if (/شكرا/.test(q)) return 'العفو، هذا واجبي 😊';
+      return 'هلا والله  كيف أقدر أساعدك اليوم؟';
+    if (/شكرا/.test(q)) return 'العفو، هذا واجبي ';
     return null;
   }
 
@@ -1348,7 +1380,7 @@
       e.preventDefault();
       localStorage.setItem('proosync-ai-key', q.slice(6).trim());
       $('ai-input').value = '';
-      aiAdd('تم حفظ المفتاح في جهازك، الحين أقدر أجاوب عن أي سؤال 🤖', 'bot');
+      aiAdd('تم حفظ المفتاح في جهازك، الحين أقدر أجاوب عن أي سؤال ', 'bot');
       return;
     }
     return origAiSubmit(e);
@@ -1390,6 +1422,9 @@
     settingsRows().forEach(el => { el.style.display = settingsOpen ? '' : 'none'; });
     document.querySelectorAll('#bottom-nav button').forEach(b =>
       b.classList.toggle('active', b.dataset.page === page));
+    document.querySelectorAll('.card, .stat').forEach(el => {
+      el.classList.remove('page-anim'); void el.offsetWidth; el.classList.add('page-anim');
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   document.querySelectorAll('#bottom-nav button').forEach(b =>
@@ -1409,6 +1444,54 @@
   leaveApp = () => {
     origLeaveApp();
     $('bottom-nav').classList.add('hidden');
+  };
+
+
+  // Scroll behaviour: scrolling down reveals buttons, scrolling up hides them,
+  // staying still keeps them as they are. Elements reveal as they enter view.
+  let lastScrollY = window.scrollY;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if (y > lastScrollY + 6) {
+      $('bottom-nav').classList.remove('nav-hidden');
+      $('ai-fab').classList.remove('nav-hidden');
+    } else if (y < lastScrollY - 6 && y > 140) {
+      $('bottom-nav').classList.add('nav-hidden');
+      $('ai-fab').classList.add('nav-hidden');
+    }
+    if (y <= 140) {
+      $('bottom-nav').classList.remove('nav-hidden');
+      $('ai-fab').classList.remove('nav-hidden');
+    }
+    lastScrollY = y;
+  }, { passive: true });
+  const revealObserver = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('shown'); });
+  }, { threshold: 0.08 });
+  function watchReveals() {
+    document.querySelectorAll('.card, .stat, #list li').forEach(el => {
+      if (!el.classList.contains('reveal')) { el.classList.add('reveal'); revealObserver.observe(el); }
+    });
+  }
+  new MutationObserver(() => watchReveals()).observe(document.body, { childList: true, subtree: true });
+  watchReveals();
+  // New features: share app, refresh now, full focus mode
+  const extraRow = document.createElement('div');
+  extraRow.className = 'row';
+  extraRow.style.marginBottom = '12px';
+  extraRow.innerHTML = '<button id="share-app" class="secondary" type="button">شارك التطبيق</button>'
+    + '<button id="refresh-now" class="secondary" type="button">حدّث الآن</button>'
+    + '<button id="focus-mode" class="secondary" type="button">وضع التركيز الكامل</button>';
+  $('gamify').after(extraRow);
+  $('share-app').onclick = async () => {
+    const data = { title: 'ProoSync', text: 'جرّب تطبيق ProoSync لتنظيم مهامك', url: location.href };
+    if (navigator.share) { try { await navigator.share(data); } catch {} }
+    else { await navigator.clipboard.writeText(location.href); alert('اننسخ رابط التطبيق، الصقه وشاركه مع من تبغى.'); }
+  };
+  $('refresh-now').onclick = () => loadTasks();
+  $('focus-mode').onclick = () => {
+    $('bottom-nav').classList.toggle('nav-hidden');
+    $('ai-fab').classList.toggle('nav-hidden');
   };
 
   // Restore session
