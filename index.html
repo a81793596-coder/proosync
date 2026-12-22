@@ -172,6 +172,13 @@
       </select>
       <input id="daily-goal" type="number" min="1" placeholder="هدفك اليومي (مهام)">
     </div>
+    <div class="row" style="margin-bottom:12px">
+      <button id="smart-sort" class="secondary chip" type="button">🧠 ترتيب ذكي</button>
+      <button id="day-summary" class="secondary chip" type="button">🧠 ملخص يومي</button>
+      <button id="suggest" class="secondary chip" type="button">🧠 اقترح لي مهام</button>
+      <button id="weekly-plan" class="secondary chip" type="button">🧠 خطة أسبوعي</button>
+    </div>
+    <div id="smart-box" class="hint" style="margin-bottom:12px"></div>
     <div id="kanban" class="hidden"></div>
     <div id="more-stats" class="hint" style="margin-bottom:12px"></div>
     <div id="chart" style="margin-bottom:12px"></div>
@@ -1061,6 +1068,67 @@
     leaveApp();
     showError('انحذف حسابك وبياناتك.');
   };
+
+
+  // Batch 4: smart helpers (local intelligence)
+  function smartScore(t) {
+    let score = 0;
+    const today = new Date().toISOString().slice(0, 10);
+    if (t.starred) score += 50;
+    if (t.pinned) score += 40;
+    if (t.priority === 'عالية') score += 30;
+    if (t.priority === 'متوسطة') score += 15;
+    if (t.due && t.due < today) score += 60;
+    if (t.due === today) score += 45;
+    if (t.votes) score += t.votes * 5;
+    return score;
+  }
+  $('smart-sort').onclick = () => {
+    tasks.sort((a, b) => smartScore(b) - smartScore(a));
+    render();
+    $('smart-box').textContent = '🧠 رتبت مهامك بالأهم: العاجل والفائت والنجمة أولاً.';
+  };
+  $('day-summary').onclick = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const dueToday = tasks.filter(t => !t.done && t.due === today);
+    const overdue = tasks.filter(t => !t.done && t.due && t.due < today);
+    const doneToday = tasks.filter(t => t.done && t.completed_at && t.completed_at.slice(0,10) === today);
+    const minutes = dueToday.reduce((s,t) => s + (t.estimate || 30), 0);
+    $('smart-box').innerHTML = `🧠 ملخص يومك: أنجزت ${doneToday.length}، باقي اليوم ${dueToday.length} مهمة تحتاج تقريباً ${minutes} دقيقة`
+      + (overdue.length ? `، وعندك ${overdue.length} فات موعدها انتبه لها` : '، وما عندك مهام فائتة 👏')
+      + (dueToday.length > 5 ? '<br>⚠️ يومك مزدحم، فكّر تأجل بعض المهام.' : '');
+  };
+  $('suggest').onclick = async () => {
+    const ideas = ['مراجعة أهداف الأسبوع', 'ترتيب المكتب', 'الاتصال بشخص من زمان ما كلمته', 'مشي 20 دقيقة', 'قراءة 10 صفحات'];
+    const pick = ideas[Math.floor(Math.random() * ideas.length)];
+    if (confirm('🧠 اقتراحي لك: ' + pick + '\nأضيفها لمهامك؟')) {
+      await db.from('tasks').insert({ user_id: currentUser.id, text: pick, done: false, category: 'شخصي', priority: 'متوسطة' });
+      await loadTasks();
+    }
+  };
+  $('weekly-plan').onclick = () => {
+    const names = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+    let html = '🧠 خطة أسبوعك:<br>';
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(); d.setDate(d.getDate() + i);
+      const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const dayTasks = tasks.filter(t => !t.done && t.due === key);
+      html += `${names[d.getDay()]}: ${dayTasks.length ? dayTasks.map(t => t.text).join('، ') : 'فاضي، يوم راحة أو إنجاز إضافي'}<br>`;
+    }
+    $('smart-box').innerHTML = html;
+  };
+  // Duplicate warning + split big task + smart estimate on add
+  const originalSubmit = $('task-form').onsubmit;
+  $('input').addEventListener('blur', () => {
+    const text = $('input').value.trim();
+    if (!text) return;
+    if (tasks.some(t => t.text === text && !t.done))
+      $('smart-box').textContent = '⚠️ عندك مهمة بنفس الاسم أصلاً، تأكد إنها مو مكررة.';
+    if (text.length > 60 && !$('subtasks').value)
+      $('smart-box').textContent = '🧠 هذي مهمة كبيرة، فكّر تقسمها لمهام فرعية صغيرة.';
+    if (!$('estimate').value)
+      $('estimate').placeholder = 'الوقت المتوقع بالدقائق (أقترح ' + (text.length > 40 ? 60 : 30) + ')';
+  });
 
   // Trash (soft delete)
   let trash = [];
