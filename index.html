@@ -55,6 +55,14 @@
   .avatar { width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg,#22c55e,#38bdf8); color: #052e16; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 20px; vertical-align: middle; margin-left: 8px; }
   .chip { padding: 8px 14px; border-radius: 999px; font-size: 14px; }
   li { box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  .sub { display: block; font-size: 14px; margin-top: 6px; }
+  .sub label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .sub input { width: auto; }
+  .cal { display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; margin-top: 12px; }
+  .cal div { background: rgba(148,163,184,.12); border-radius: 10px; padding: 10px 4px; text-align: center; font-size: 14px; min-height: 44px; }
+  .cal .today { outline: 2px solid #22c55e; }
+  .cal .has { background: rgba(34,197,94,.25); font-weight: bold; }
+  .cal small { display: block; font-size: 11px; color: #94a3b8; }
 </style>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
@@ -129,6 +137,18 @@
       </select>
     </div>
     <input id="notes" placeholder="ملاحظات على المهمة (اختياري)" style="width:100%;margin-top:10px;box-sizing:border-box">
+    <input id="subtasks" placeholder="مهام فرعية، افصل بينها بفاصلة (اختياري)" style="width:100%;margin-top:10px;box-sizing:border-box">
+    <div class="row" style="margin-top:10px">
+      <select id="repeat">
+        <option value="">بدون تكرار</option>
+        <option value="daily">تتكرر كل يوم</option>
+        <option value="weekly">تتكرر كل أسبوع</option>
+        <option value="monthly">تتكرر كل شهر</option>
+      </select>
+      <button id="view-toggle" class="secondary" type="button">عرض التقويم</button>
+      <button id="notify" class="secondary" type="button">فعّل التنبيهات</button>
+    </div>
+    <div id="calendar" class="hidden"></div>
     <div class="row" style="margin-top:10px">
       <button id="due-today" class="secondary chip" type="button">موعدها اليوم</button>
       <button id="due-tomorrow" class="secondary chip" type="button">موعدها بكره</button>
@@ -150,6 +170,7 @@
     <ul id="list"></ul>
     <div id="progress"></div>
     <div class="bar"><div id="bar-fill"></div></div>
+    <button id="clear-done" class="secondary" type="button" style="margin-top:12px">احذف كل المنجز</button>
 
     <section class="card">
       <h2>حسابي</h2>
@@ -285,6 +306,7 @@
     const { data, error } = await db.from('tasks').select('*').order('created_at', { ascending: false });
     tasks = error ? [] : data;
     render();
+    if (calendarOn) renderCalendar();
   }
   let editingId = null;
   $('task-form').onsubmit = async e => {
@@ -293,14 +315,17 @@
     if (!text) return;
     const fields = {
       text, due: $('due').value || null, notes: $('notes').value.trim() || null,
-      category: $('category').value, priority: $('priority').value
+      category: $('category').value, priority: $('priority').value,
+      repeat: $('repeat').value || null,
+      subtasks: $('subtasks').value.split(',').map(s => s.trim()).filter(Boolean)
+        .map(t => ({ text: t, done: false }))
     };
     const { error } = editingId
       ? await db.from('tasks').update(fields).eq('id', editingId)
       : await db.from('tasks').insert({ user_id: currentUser.id, done: false, ...fields });
     if (!error) {
       editingId = null;
-      $('input').value = ''; $('notes').value = '';
+      $('input').value = ''; $('notes').value = ''; $('subtasks').value = ''; $('repeat').value = '';
       document.querySelector('#task-form button').textContent = 'أضف';
       await loadTasks();
     }
@@ -347,13 +372,42 @@
       const parts = [task.category || 'أخرى', 'أولوية ' + (task.priority || 'متوسطة')];
       if (task.due) parts.push(task.due < today && !task.done ? 'فات موعدها: ' + task.due
         : task.due === today ? 'موعدها اليوم' : 'موعدها: ' + task.due);
+      if (task.repeat) parts.push(task.repeat === 'daily' ? 'تتكرر يومياً' : task.repeat === 'weekly' ? 'تتكرر أسبوعياً' : 'تتكرر شهرياً');
       meta.textContent = parts.join(' · ') + (task.notes ? ' — ' + task.notes : '');
+      (task.subtasks || []).forEach((sub, si) => {
+        const row = document.createElement('span');
+        row.className = 'sub';
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox'; box.checked = !!sub.done;
+        box.onchange = async () => {
+          const subs = task.subtasks.map((s, i) => i === si ? { ...s, done: box.checked } : s);
+          await db.from('tasks').update({ subtasks: subs }).eq('id', task.id);
+          await loadTasks();
+        };
+        const txt = document.createElement('span');
+        txt.textContent = sub.text;
+        if (sub.done) txt.style.textDecoration = 'line-through';
+        label.append(box, txt); row.appendChild(label); span.appendChild(row);
+      });
       span.appendChild(meta);
       const toggle = document.createElement('button');
       toggle.textContent = task.done ? 'رجّع' : 'تم';
       toggle.className = 'secondary';
       toggle.onclick = async () => {
         await db.from('tasks').update({ done: !task.done }).eq('id', task.id);
+        if (!task.done && task.repeat) {
+          const base = task.due ? new Date(task.due + 'T00:00:00') : new Date();
+          if (task.repeat === 'daily') base.setDate(base.getDate() + 1);
+          if (task.repeat === 'weekly') base.setDate(base.getDate() + 7);
+          if (task.repeat === 'monthly') base.setMonth(base.getMonth() + 1);
+          await db.from('tasks').insert({
+            user_id: currentUser.id, text: task.text, done: false,
+            due: base.toISOString().slice(0, 10), notes: task.notes,
+            category: task.category, priority: task.priority,
+            repeat: task.repeat, subtasks: (task.subtasks || []).map(s => ({ text: s.text, done: false }))
+          });
+        }
         await loadTasks();
       };
       const edit = document.createElement('button');
@@ -366,6 +420,8 @@
         $('due').value = task.due || '';
         $('category').value = task.category || 'أخرى';
         $('priority').value = task.priority || 'متوسطة';
+        $('repeat').value = task.repeat || '';
+        $('subtasks').value = (task.subtasks || []).map(s => s.text).join(', ');
         document.querySelector('#task-form button').textContent = 'احفظ التعديل';
         $('input').focus();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -446,6 +502,47 @@
       await loadTasks();
       $('profile-msg').textContent = 'تم استيراد المهام.';
     } catch { $('profile-msg').textContent = 'ملف الاستيراد غير صحيح.'; }
+  };
+
+
+  // Calendar view
+  let calendarOn = false;
+  $('view-toggle').onclick = () => {
+    calendarOn = !calendarOn;
+    $('calendar').classList.toggle('hidden', !calendarOn);
+    $('view-toggle').textContent = calendarOn ? 'إخفاء التقويم' : 'عرض التقويم';
+    if (calendarOn) renderCalendar();
+  };
+  function renderCalendar() {
+    const now = new Date();
+    const year = now.getFullYear(), month = now.getMonth();
+    const days = new Date(year, month + 1, 0).getDate();
+    const todayStr = now.toISOString().slice(0, 10);
+    let html = '<div class="cal">';
+    for (let d = 1; d <= days; d++) {
+      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const count = tasks.filter(t => t.due === dateStr && !t.done).length;
+      html += `<div class="${dateStr === todayStr ? 'today' : ''} ${count ? 'has' : ''}">${d}${count ? `<small>${count} مهمة</small>` : ''}</div>`;
+    }
+    $('calendar').innerHTML = html + '</div>';
+  }
+
+  // Notifications for today's and overdue tasks
+  $('notify').onclick = async () => {
+    if (!('Notification' in window)) { $('profile-msg').textContent = 'متصفحك لا يدعم التنبيهات.'; return; }
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { $('profile-msg').textContent = 'لم تسمح بالتنبيهات.'; return; }
+    const today = new Date().toISOString().slice(0, 10);
+    const due = tasks.filter(t => !t.done && t.due && t.due <= today);
+    new Notification('ProoSync', { body: due.length ? `عندك ${due.length} مهمة موعدها اليوم أو فات موعدها` : 'ما عندك مهام مستحقة اليوم، أحسنت!' });
+  };
+
+  // Clear completed
+  $('clear-done').onclick = async () => {
+    const doneIds = tasks.filter(t => t.done).map(t => t.id);
+    if (!doneIds.length) return;
+    await db.from('tasks').delete().in('id', doneIds);
+    await loadTasks();
   };
 
   // Restore session
