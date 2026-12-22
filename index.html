@@ -97,6 +97,7 @@
       <input id="login-password" type="password" placeholder="كلمة السر" autocomplete="current-password">
       <button>دخول</button>
       <button id="forgot" class="secondary" type="button">نسيت كلمة السر</button>
+      <button id="google-login" class="secondary" type="button">الدخول بقوقل</button>
     </form>
 
     <form id="reset-form" class="hidden">
@@ -161,6 +162,15 @@
     </div>
     <input id="notes" placeholder="ملاحظات على المهمة (اختياري)" style="width:100%;margin-top:10px;box-sizing:border-box">
     <input id="subtasks" placeholder="مهام فرعية، افصل بينها بفاصلة (اختياري)" style="width:100%;margin-top:10px;box-sizing:border-box">
+    <div class="row" style="margin-top:10px">
+      <input id="shared-with" placeholder="شاركها مع اسم حساب (اختياري)">
+      <input id="list-name" placeholder="اسم قائمة مشتركة (اختياري)">
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="attach-btn" class="secondary" type="button">📎 أرفق صورة بالمهمة</button>
+      <button id="report-btn" class="secondary" type="button">📧 تقريري الأسبوعي</button>
+    </div>
+    <input id="attach-file" type="file" accept="image/*" class="hidden">
     <div class="row" style="margin-top:10px">
       <input id="tags" placeholder="وسوم، افصل بفاصلة (مثال: مهم، عائلة)">
       <input id="due-time" type="time" title="وقت المهمة">
@@ -355,6 +365,7 @@
     if (calendarOn) renderCalendar();
   }
   let editingId = null;
+  let pendingAttachment = null;
   $('task-form').onsubmit = async e => {
     e.preventDefault();
     const text = $('input').value.trim();
@@ -364,6 +375,9 @@
       category: $('category').value, priority: $('priority').value,
       repeat: $('repeat').value || null,
       tags: $('tags').value.trim() || null,
+      shared_with: $('shared-with').value.trim().toLowerCase() || null,
+      list_name: $('list-name').value.trim() || null,
+      attachment: pendingAttachment,
       due_time: $('due-time').value || null,
       subtasks: $('subtasks').value.split(/[,،]/).map(s => s.trim()).filter(Boolean)
         .map(t => ({ text: t, done: false }))
@@ -373,7 +387,7 @@
       : await db.from('tasks').insert({ user_id: currentUser.id, done: false, ...fields });
     if (!error) {
       editingId = null;
-      $('input').value = ''; $('notes').value = ''; $('subtasks').value = ''; $('repeat').value = ''; $('tags').value = ''; $('due-time').value = '';
+      $('input').value = ''; $('notes').value = ''; $('subtasks').value = ''; $('repeat').value = ''; $('tags').value = ''; $('due-time').value = ''; $('shared-with').value = ''; $('list-name').value = ''; pendingAttachment = null; $('attach-btn').textContent = '📎 أرفق صورة بالمهمة';
       document.querySelector('#task-form button').textContent = 'أضف';
       await loadTasks();
     }
@@ -420,6 +434,9 @@
       const catColors = { 'شغل': '🔵', 'بيت': '🟠', 'شخصي': '🟣', 'أخرى': '⚪' };
       const parts = [(catColors[task.category] || '⚪') + ' ' + (task.category || 'أخرى'), 'أولوية ' + (task.priority || 'متوسطة')];
       if (task.due_time) parts.push('الساعة ' + task.due_time.slice(0,5));
+      if (task.shared_with) parts.push('مشاركة مع ' + task.shared_with);
+      if (task.list_name) parts.push('قائمة: ' + task.list_name);
+      if (task.user_id !== currentUser.id) parts.push('مشاركة معك');
       if (task.due) parts.push(task.due < today && !task.done ? 'فات موعدها: ' + task.due
         : task.due === today ? 'موعدها اليوم' : 'موعدها: ' + task.due);
       if (task.repeat) parts.push(task.repeat === 'daily' ? 'تتكرر يومياً' : task.repeat === 'weekly' ? 'تتكرر أسبوعياً' : 'تتكرر شهرياً');
@@ -429,6 +446,12 @@
         chip.className = 'tag'; chip.textContent = '#' + tag;
         meta.appendChild(chip);
       });
+      if (task.attachment) {
+        const img = document.createElement('img');
+        img.src = task.attachment;
+        img.style.cssText = 'display:block;max-width:220px;border-radius:12px;margin-top:8px';
+        span.appendChild(img);
+      }
       (task.subtasks || []).forEach((sub, si) => {
         const row = document.createElement('span');
         row.className = 'sub';
@@ -479,6 +502,9 @@
         $('subtasks').value = (task.subtasks || []).map(s => s.text).join(', ');
         $('tags').value = task.tags || '';
         $('due-time').value = task.due_time || '';
+        $('shared-with').value = task.shared_with || '';
+        $('list-name').value = task.list_name || '';
+        pendingAttachment = task.attachment || null;
         document.querySelector('#task-form button').textContent = 'احفظ التعديل';
         $('input').focus();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -586,6 +612,47 @@
 
 
 
+
+
+  // Google login
+  $('google-login').onclick = async () => {
+    const { error } = await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href } });
+    if (error) showError('الدخول بقوقل يحتاج تفعيله من إعدادات الخادم أولاً: ' + error.message);
+  };
+
+  // Attachment (small image stored with the task)
+  $('attach-btn').onclick = () => $('attach-file').click();
+  $('attach-file').onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 480 / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width * scale; canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        pendingAttachment = canvas.toDataURL('image/jpeg', 0.75);
+        $('attach-btn').textContent = '📎 أُرفقت الصورة ✓';
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Weekly report by email
+  $('report-btn').onclick = () => {
+    const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 7);
+    const doneWeek = tasks.filter(t => t.done && t.completed_at && new Date(t.completed_at) >= weekAgo);
+    const open = tasks.filter(t => !t.done);
+    const body = `تقرير ProoSync الأسبوعي\n\nأنجزت ${doneWeek.length} مهمة هذا الأسبوع:\n`
+      + doneWeek.map(t => '- ' + t.text).join('\n')
+      + `\n\nباقي عليك ${open.length} مهمة:\n` + open.map(t => '- ' + t.text).join('\n');
+    location.href = 'mailto:' + (currentProfile ? currentProfile.email : '')
+      + '?subject=' + encodeURIComponent('تقريري الأسبوعي من ProoSync')
+      + '&body=' + encodeURIComponent(body);
+  };
 
   // Points, levels, streak, chart
   function renderGamify() {
