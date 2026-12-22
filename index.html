@@ -1503,7 +1503,6 @@
   featRow.style.marginBottom = '12px';
   featRow.innerHTML = '<button id="done-today" class="secondary" type="button">أنجز مهام اليوم كلها</button>'
     + '<button id="copy-today" class="secondary" type="button">انسخ قائمة اليوم</button>'
-    + '<button id="read-today" class="secondary" type="button">اقرأ مهامي بصوت</button>'
     + '<button id="bg-style" class="secondary" type="button">غيّر أشكال الخلفية</button>';
   extraRow.after(featRow);
   $('done-today').onclick = async () => {
@@ -1521,14 +1520,6 @@
       .map(t => (t.done ? '[تم] ' : '[ ] ') + t.text).join('\n');
     await navigator.clipboard.writeText('مهامي اليوم:\n' + (list || 'لا مهام اليوم'));
     alert('اننسخت قائمة اليوم.');
-  };
-  $('read-today').onclick = () => {
-    const today = localDate(0);
-    const list = tasks.filter(t => !t.done && !t.deleted_at && t.due === today).map(t => t.text);
-    const text = list.length ? 'مهامك اليوم: ' + list.join('، ') : 'ما عندك مهام اليوم، استمتع بيومك';
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ar-SA';
-    speechSynthesis.speak(u);
   };
   const bgStyles = [
     ['#22c55e', '#0ea5e9'], ['#a855f7', '#ec4899'], ['#f97316', '#eab308'], ['#06b6d4', '#22c55e']
