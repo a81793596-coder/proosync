@@ -1443,7 +1443,7 @@
       $('clear-done'), $('kanban'), $('archive')],
     calendar: () => [$('calendar'), $('week')],
     account: () => [$('trash-list')?.closest('section'), $('profile-form')?.closest('section'),
-      $('export')?.closest('section')]
+      $('export')?.closest('section'), $('legal-box')]
   };
   const settingsRows = () => [
     $('lang-toggle')?.closest('.row'), $('hide-stats')?.closest('.row'),
@@ -1732,6 +1732,25 @@
     $('ai-image-preview').classList.add('hidden');
   };
 
+
+
+  // Rights, support and about in settings
+  const legalBox = document.createElement('section');
+  legalBox.className = 'card';
+  legalBox.id = 'legal-box';
+  legalBox.innerHTML = '<h2>عن التطبيق وحقوقه</h2>'
+    + '<p class="hint">ProSync تطبيق أصلي رسمي لتنظيم المهام، صُنع ونُشر بواسطة مالكه علي.</p>'
+    + '<p class="hint">جميع الحقوق محفوظة © 2026 علي. لا يجوز نسخ التطبيق أو اسمه أو تصميمه أو إعادة نشره دون إذن مالكه.</p>'
+    + '<p class="hint">الإصدار 1.0</p>'
+    + '<div class="row" style="margin-top:10px">'
+    + '<a href="mailto:a81793596@gmail.com?subject=دعم%20ProSync" style="flex:1"><button type="button" style="width:100%">الدعم الفني</button></a>'
+    + '<button id="report-problem" class="secondary" type="button">بلّغ عن مشكلة</button>'
+    + '</div>';
+  $('export').closest('section').after(legalBox);
+  $('report-problem').onclick = () => {
+    const text = prompt('اكتب المشكلة اللي واجهتك:');
+    if (text) location.href = 'mailto:a81793596@gmail.com?subject=' + encodeURIComponent('مشكلة في ProSync') + '&body=' + encodeURIComponent(text);
+  };
 
   // Restore session
   db.auth.getSession().then(async ({ data }) => {
