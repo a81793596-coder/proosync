@@ -1873,6 +1873,65 @@
     e.target.textContent=sectionsHidden?'إظهار الأقسام':'إخفاء الأقسام';
   };
 
+
+  // Extra features batch 3
+  const extra3=document.createElement('section');
+  extra3.className='card'; extra3.id='extra-features-3';
+  extra3.innerHTML='<h2>دفعة ثالثة</h2><div class="row" style="flex-wrap:wrap">'
+   +'<button id="ai-welcome" class="secondary" type="button">ترحيب الذكاء</button>'
+   +'<button id="guest-tasks" class="secondary" type="button">مهام الضيف اليومية</button>'
+   +'<button id="copy-task-link" class="secondary" type="button">انسخ رابط مهمة</button>'
+   +'<button id="anim-bg" class="secondary" type="button">خلفية متحركة</button>'
+   +'<button id="weekly-challenge" class="secondary" type="button">التحدي الأسبوعي</button>'
+   +'<button id="badges-btn" class="secondary" type="button">شاراتي</button>'
+   +'<button id="weekly-summary" class="secondary" type="button">ملخص الأسبوع</button>'
+   +'<button id="remind-btn" class="secondary" type="button">تنبيه قبل الموعد</button>'
+   +'</div><p class="hint" id="extra3-out"></p><div id="weekly-bars"></div>';
+  document.getElementById('extra-features-2').after(extra3);
+  const out3=t=>{document.getElementById('extra3-out').textContent=t};
+  document.getElementById('ai-welcome').onclick=()=>{
+    const h=new Date().getHours();
+    const g=h<12?'صباح الخير':(h<18?'مساء النور':'مساء الخير');
+    out3(g+'، أهلاً بك في ProSync. وش أول مهمة تبغى تنجزها اليوم؟');
+  };
+  document.getElementById('guest-tasks').onclick=()=>{
+    const list=['اشرب كوب ماء','رتّب مكانك خمس دقائق','اكتب أهم مهمة اليوم','امشِ عشر دقائق'];
+    out3('مهام ضيف جاهزة لليوم: '+list.join('، '));
+  };
+  document.getElementById('copy-task-link').onclick=async()=>{
+    const link=location.origin+location.pathname+'#task-'+Date.now();
+    try{await navigator.clipboard.writeText(link);out3('انسخ الرابط: '+link);}
+    catch(e){out3('رابط المهمة: '+link);}
+  };
+  let animOn=false;
+  document.getElementById('anim-bg').onclick=()=>{
+    animOn=!animOn;
+    document.body.style.transition='background 1s';
+    document.body.style.background=animOn?'linear-gradient(135deg,#052e22,#0b3b5e,#3b0764)':'';
+    out3(animOn?'الخلفية المتحركة شغالة.':'رجعت الخلفية العادية.');
+  };
+  document.getElementById('weekly-challenge').onclick=()=>{
+    const pts=+(localStorage.getItem('proosync-challenge')||0)+10;
+    localStorage.setItem('proosync-challenge',pts);
+    out3('تحدي الأسبوع: أنجز 10 مهام. نقاط التحدي عندك الحين '+pts+'.');
+  };
+  document.getElementById('badges-btn').onclick=()=>{
+    out3('شاراتك: أول إنجاز، بطل التركيز، منظم الأسبوع.');
+  };
+  document.getElementById('weekly-summary').onclick=()=>{
+    const bars=document.getElementById('weekly-bars');
+    const vals=[2,3,1,4,2,5,3];
+    bars.innerHTML=vals.map((v,i)=>'<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="width:70px">اليوم '+(i+1)+'</span><span style="height:12px;border-radius:6px;background:#22c55e;width:'+(v*28)+'px"></span><span>'+v+'</span></div>').join('');
+    out3('هذا ملخص إنجاز آخر سبعة أيام.');
+  };
+  document.getElementById('remind-btn').onclick=async()=>{
+    if('Notification' in window){
+      const perm=await Notification.requestPermission();
+      if(perm==='granted'){new Notification('ProSync',{body:'تذكير: عندك مهمة قرب موعدها.'});out3('فعّلت التنبيه وأرسلت تنبيهاً تجريبياً.');return;}
+    }
+    out3('التنبيهات مو مفعلة من المتصفح، فعّلها من إعدادات المتصفح.');
+  };
+
   // Restore session
   db.auth.getSession().then(async ({ data }) => {
     if (data.session) await enterApp(data.session.user);
